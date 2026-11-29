@@ -12,6 +12,7 @@
   # packages available in your shell
   home.packages = with pkgs; [
     github-cli
+    cursor-cli
     zls
     julia
     eza
@@ -22,6 +23,8 @@
     enable = true;
   };
   xdg.configFile."helix/config.toml".source = ./config/helix.toml;
+
+  programs.gpg.enable = true;
 
   programs.rex.enable = true;
   services.rex.enable = true;
@@ -51,6 +54,9 @@
       name = "Caleb O'Neal";
       email = "caleboneal07@gmail.com";
     };
+    signing = {
+      # signByDefault = true;
+    };
   };
 
   programs.direnv = {
@@ -65,6 +71,11 @@
     shellAliases = {
       ls = "eza --group-directories-first";
     };
+    initExtra = ''
+      if command -v rex >/dev/null 2>&1; then
+        source <(rex completion bash)
+      fi
+    '';
   };
 
   programs.fzf = {

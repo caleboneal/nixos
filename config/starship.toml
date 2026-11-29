@@ -54,43 +54,43 @@ format = '[[($all_status$ahead_behind )](fg:crust bg:green)]($style)'
 
 [nodejs]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [bun]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [c]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [rust]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [golang]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [php]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [java]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [kotlin]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [haskell]
 style = "bg:sapphire"
-format = '[[ $symbol( $version) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version ](fg:crust bg:sapphire)]($style)'
 
 [python]
 style = "bg:sapphire"
-format = '[[ $symbol( $version)(\(#$virtualenv\)) ](fg:crust bg:sapphire)]($style)'
+format = '[[ $version(\(#$virtualenv\)) ](fg:crust bg:sapphire)]($style)'
 
 [zig]
 style = "bg:sapphire"
