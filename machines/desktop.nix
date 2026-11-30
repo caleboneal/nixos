@@ -45,6 +45,8 @@
   hardware.bluetooth.powerOnBoot = true;
   
   programs.niri.enable = true;
+  # Secondary compositor; registers a "Hyprland" session in SDDM (niri stays the default).
+  programs.hyprland.enable = true;
 
   # hyprlock authenticates through its own PAM service. Home Manager installs
   # the program, but cannot write this system file.

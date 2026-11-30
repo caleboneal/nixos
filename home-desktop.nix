@@ -9,6 +9,105 @@
     gtkwave
   ];
 
+  # Secondary compositor (niri is the default session). The package and portal come
+  # from the NixOS `programs.hyprland` module, so Home Manager only writes the config.
+  wayland.windowManager.hyprland = {
+    enable = true;
+    package = null;
+    portalPackage = null;
+    # Hyprland 0.55 also supports a Lua config (the module's default); the settings
+    # below are hyprlang, so generate hyprland.conf instead.
+    configType = "hyprlang";
+    settings = {
+      "$mod" = "SUPER";
+
+      monitor = [
+        "desc:ASUSTek COMPUTER INC VG259QM M4LMQS208372, 1920x1080@239.76, auto, 1"
+        ", preferred, auto, 1"
+      ];
+
+      input = {
+        kb_layout = "us";
+        numlock_by_default = true;
+        follow_mouse = 1;
+        touchpad = {
+          natural_scroll = true;
+          tap-to-click = true;
+        };
+      };
+
+      general = {
+        layout = "scrolling";
+        gaps_in = 4;
+        gaps_out = 8;
+        border_size = 2;
+        "col.active_border" = "rgb(89b4fa)";
+        "col.inactive_border" = "rgb(45475a)";
+      };
+
+      scrolling = {
+        column_width = 1.0;
+        explicit_column_widths = "0.333, 0.5, 0.667, 1.0";
+        fullscreen_on_one_column = true;
+        follow_focus = true;
+      };
+
+      misc.disable_hyprland_logo = true;
+
+      bind = [
+        "$mod, Return, exec, ghostty"
+        "$mod, Space, exec, fuzzel"
+        "$mod, E, exec, nautilus"
+        "$mod, S, exec, zen-beta"
+        "$mod, L, exec, hyprlock"
+        "$mod, Q, killactive"
+        "$mod SHIFT, E, exit"
+        "$mod, V, togglefloating"
+        "$mod, F, fullscreen, 1"
+        "$mod SHIFT, F, fullscreen, 0"
+
+        # Scrolling layout: left/right move between columns, up/down within one.
+        "$mod, Left, layoutmsg, focus l"
+        "$mod, Right, layoutmsg, focus r"
+        "$mod, Up, layoutmsg, focus u"
+        "$mod, Down, layoutmsg, focus d"
+        "$mod SHIFT, Left, layoutmsg, swapcol l"
+        "$mod SHIFT, Right, layoutmsg, swapcol r"
+        "$mod SHIFT, Up, movewindow, u"
+        "$mod SHIFT, Down, movewindow, d"
+        "$mod, R, layoutmsg, colresize +conf"
+        "$mod, Minus, layoutmsg, colresize -0.1"
+        "$mod, Equal, layoutmsg, colresize +0.1"
+        "$mod, Comma, layoutmsg, promote"
+
+        "$mod, Page_Down, workspace, e+1"
+        "$mod, Page_Up, workspace, e-1"
+        "$mod SHIFT, Page_Down, movetoworkspace, e+1"
+        "$mod SHIFT, Page_Up, movetoworkspace, e-1"
+      ]
+      ++ builtins.concatLists (builtins.genList (i:
+        let n = toString (i + 1); in [
+          "$mod, ${n}, workspace, ${n}"
+          "$mod SHIFT, ${n}, movetoworkspace, ${n}"
+        ]) 5);
+
+      bindm = [
+        "$mod, mouse:272, movewindow"
+        "$mod, mouse:273, resizewindow"
+      ];
+
+      bindel = [
+        ", XF86AudioRaiseVolume, exec, wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
+        ", XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+      ];
+
+      bindl = [
+        ", XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+        ", XF86AudioMicMute, exec, wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+      ];
+    };
+  };
+
   programs.zen-browser.enable = true;
   programs.ghostty = {
     enable = true;
@@ -141,7 +240,8 @@
     settings.mainBar = {
       layer = "top";
       position = "top";
-      modules-left = [ "niri/workspaces" "niri/window" ];
+      # Modules for the other compositor fail to start and are skipped.
+      modules-left = [ "niri/workspaces" "niri/window" "hyprland/workspaces" "hyprland/window" ];
       modules-center = [ "clock" ];
       modules-right = [ "pulseaudio" "network" "tray" ];
       clock.format = "{:%a %b %d  %H:%M}";
