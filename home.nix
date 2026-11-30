@@ -68,14 +68,29 @@
   programs.bash = {
     enable = true;
     enableCompletion = true;
-    shellOptions = ["dotglob"];
+    shellOptions = [
+      "histappend"
+      "checkwinsize"
+      "dotglob"
+      "extglob"
+      "globstar"
+      "checkjobs"
+    ];
     shellAliases = {
       ls = "eza --group-directories-first";
     };
+    historyControl = [
+      "ignoreboth"
+      "erasedups"
+    ];
+    historySize = 50000;
+    historyFileSize = 100000;
     initExtra = ''
       if command -v rex >/dev/null 2>&1; then
         source <(rex completion bash)
       fi
+
+      export PROMPT_COMMAND="history -a; history -c; history -r; ''${PROMPT_COMMAND}"
     '';
   };
 
