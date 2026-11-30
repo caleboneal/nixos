@@ -98,7 +98,7 @@ format = '[[ zig $version](fg:crust bg:sapphire)]($style)'
 
 [time]
 disabled = false
-time_format = "%I:%M"
+time_format = "%_I:%M"
 use_12hr = true
 style = "bg:mauve"
 format = '[[ $time ](fg:crust bg:mauve)]($style)'
