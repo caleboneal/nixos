@@ -40,7 +40,8 @@ binds {
     Mod+Return hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
     Mod+Space hotkey-overlay-title="Open the launcher" { spawn "fuzzel"; }
     Mod+E hotkey-overlay-title="Open the file manager" { spawn "nautilus"; }
-    Mod+L hotkey-overlay-title="Lock the screen" { spawn "swaylock" "--color" "1e1e2e"; }
+    Mod+S hotkey-overlay-title="Open Zen Browser" { spawn "zen-beta"; }
+    Mod+L hotkey-overlay-title="Lock the screen" { spawn "hyprlock"; }
     Mod+Q { close-window; }
 
     Mod+Left { focus-column-left; }

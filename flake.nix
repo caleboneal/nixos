@@ -12,6 +12,11 @@
 
     rex.url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
 
+    silent-sddm = {
+      url = "github:uiriansan/SilentSDDM";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,7 +24,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, ... }: {
+  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, ... }: {
     nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -58,6 +63,7 @@
       modules = [
         ./machines/desktop.nix
         ./configuration.nix
+        silent-sddm.nixosModules.default
 
         home-manager.nixosModules.home-manager
         {
