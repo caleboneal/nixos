@@ -77,5 +77,25 @@
         }
       ];
     };
+
+    nixosConfigurations.laptop = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./machines/laptop.nix
+        ./configuration.nix
+        silent-sddm.nixosModules.default
+
+        home-manager.nixosModules.home-manager
+        {
+          home-manager.useGlobalPkgs = true;
+          home-manager.useUserPackages = true;
+          home-manager.sharedModules = [
+            rex.homeManagerModules.default
+            zen-browser.homeModules.beta
+          ];
+          home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
+        }
+      ];
+    };
   };
 }
