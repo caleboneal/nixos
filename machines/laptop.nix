@@ -27,7 +27,13 @@
   hardware.cpu.intel.npu.enable = true;
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 
-  boot.loader.systemd-boot.enable = true;
+  # Secure Boot via lanzaboote, which replaces systemd-boot and signs the boot
+  # files with the keys in /var/lib/sbctl (create them with `sudo sbctl create-keys`).
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+  };
   boot.loader.efi.canTouchEfiVariables = true;
 
   networking.hostName = "caleb-laptop-nix";
@@ -92,6 +98,7 @@
     in
     [
       rebootToWindows
+      pkgs.sbctl
     ];
 
   # Lets hyprlock's "Windows" button run the script without a password prompt.

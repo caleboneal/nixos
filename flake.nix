@@ -17,6 +17,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -24,7 +29,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, ... }: {
+  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, lanzaboote, ... }: {
     nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -84,6 +89,7 @@
         ./machines/laptop.nix
         ./configuration.nix
         silent-sddm.nixosModules.default
+        lanzaboote.nixosModules.lanzaboote
 
         home-manager.nixosModules.home-manager
         {
