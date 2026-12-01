@@ -113,6 +113,7 @@
   # SilentSDDM with its default theme ("rei"). The module sets sddm.theme itself.
   programs.silentSDDM = {
     enable = true;
+    theme = "default";
     # Keep weston (see the compositorCommand override above) instead of the
     # module's default kwin.
     wayland = {
@@ -120,11 +121,11 @@
       compositor = "weston";
     };
     # Login screen image. The file is copied into the theme's backgrounds dir by basename.
-    backgrounds.supergirl = ../images/Supergirl.png;
+    backgrounds.alaska = ../images/IMG_1799.png;
     # SilentSDDM shows the lock screen first and the login screen after a keypress,
     # each with its own background.
-    settings.LockScreen.background = "Supergirl.png";
-    settings.LoginScreen.background = "Supergirl.png";
+    settings.LockScreen.background = "IMG_1799.png";
+    settings.LoginScreen.background = "IMG_1799.png";
   };
 
   security.rtkit.enable = true;
