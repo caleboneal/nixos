@@ -119,6 +119,12 @@
       enable = true;
       compositor = "weston";
     };
+    # Login screen image. The file is copied into the theme's backgrounds dir by basename.
+    backgrounds.supergirl = ../images/Supergirl.png;
+    # SilentSDDM shows the lock screen first and the login screen after a keypress,
+    # each with its own background.
+    settings.LockScreen.background = "Supergirl.png";
+    settings.LoginScreen.background = "Supergirl.png";
   };
 
   security.rtkit.enable = true;
