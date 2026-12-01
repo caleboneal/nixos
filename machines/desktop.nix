@@ -32,7 +32,7 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  networking.hostName = "nixos";
+  networking.hostName = "caleb-desktop-nix";
   networking.networkmanager = {
     enable = true;
     wifi = {
