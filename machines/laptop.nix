@@ -8,6 +8,8 @@
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
+  # Latest stable mainline kernel instead of the default LTS.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   fileSystems."/" =
     { device = "/dev/disk/by-uuid/6a89cc86-4a78-4764-ac4a-503fc1b0fa8d";
