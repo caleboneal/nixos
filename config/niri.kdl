@@ -38,7 +38,7 @@ screenshot-path "~/Pictures/Screenshots/Screenshot-%Y-%m-%d-%H-%M-%S.png"
 
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
-    Mod+Return hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
+    Mod+T hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
     Mod+Space hotkey-overlay-title="Open the launcher" { spawn "fuzzel"; }
     Mod+E hotkey-overlay-title="Open the file manager" { spawn "nautilus"; }
     Mod+S hotkey-overlay-title="Open Zen Browser" { spawn "zen-beta"; }

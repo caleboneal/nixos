@@ -13,7 +13,6 @@
   home.packages = with pkgs; [
     cursor-cli
     github-cli
-    cursor-cli
     zls
     julia
     eza
