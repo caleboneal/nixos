@@ -49,7 +49,8 @@ clipboard {
 prefer-no-csd
 screenshot-path "~/Pictures/Screenshots/Screenshot-%Y-%m-%d-%H-%M-%S.png"
 
-spawn-at-startup "amane" "run"
+// Nix-built shell from this flake (reproducible). Use `amane-dev` while hacking.
+spawn-at-startup "amane-shell"
 // Replace the old greeter: session starts unlocked, then amane locks immediately.
 spawn-at-startup "sh" "-c" "sleep 1 && amane ipc call lock"
 

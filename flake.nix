@@ -40,6 +40,13 @@
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
 
+    mkAmaneShell = system:
+      let pkgs = nixpkgs.legacyPackages.${system};
+      in pkgs.callPackage ./packages/amane-shell.nix {
+        amaneSrc = amane.outPath;
+        shellSrc = ./config/amane/src;
+      };
+
     mkHost = {
       system,
       modules,
@@ -62,7 +69,7 @@
         ];
       };
 
-    graphicalHome = {
+    graphicalHome = system: {
       homeModules = [
         ./modules/home/common.nix
         ./modules/home/graphical.nix
@@ -71,10 +78,16 @@
         rex.homeManagerModules.default
         zen-browser.homeModules.beta
       ];
-      extraSpecialArgs = { inherit amane; };
+      extraSpecialArgs = {
+        inherit amane;
+        amaneShell = mkAmaneShell system;
+      };
     };
   in
   {
+    packages.x86_64-linux.amane-shell = mkAmaneShell "x86_64-linux";
+    packages.aarch64-linux.amane-shell = mkAmaneShell "aarch64-linux";
+
     devShells.x86_64-linux.amane = amaneDevShell "x86_64-linux";
     devShells.aarch64-linux.amane = amaneDevShell "aarch64-linux";
 
@@ -91,12 +104,12 @@
       modules = [ ./hosts/pi ];
     };
 
-    nixosConfigurations.desktop = mkHost (graphicalHome // {
+    nixosConfigurations.desktop = mkHost (graphicalHome "x86_64-linux" // {
       system = "x86_64-linux";
       modules = [ ./hosts/desktop ];
     });
 
-    nixosConfigurations.laptop = mkHost (graphicalHome // {
+    nixosConfigurations.laptop = mkHost (graphicalHome "x86_64-linux" // {
       system = "x86_64-linux";
       modules = [
         ./hosts/laptop

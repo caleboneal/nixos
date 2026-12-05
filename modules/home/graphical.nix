@@ -1,8 +1,8 @@
-{ pkgs, config, lib, amane, ... }:
+{ pkgs, config, lib, amane, amaneShell, ... }:
 
 let
   amanePkg = amane.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # Shell sources live in this flake; amane compiles from here.
+  # Shell sources live in this flake; `amane dev` / `amane compile` build from here.
   amaneConfig = "${config.home.homeDirectory}/.config/nixos/config/amane";
 in
 {
@@ -17,7 +17,9 @@ in
     papirus-icon-theme
     nerd-fonts.jetbrains-mono
     amanePkg
+    amaneShell
     blender
+    zed-editor
   ];
 
   gtk = {
@@ -36,11 +38,9 @@ in
   programs.zen-browser.enable = true;
   programs.ghostty = {
     enable = true;
-    settings = {
-      theme = "Ayu";
-    };
     enableBashIntegration = true;
   };
+  xdg.configFile."ghostty/config".source = ../../config/ghostty.conf;
 
   programs.firefox.enable = true;
 
@@ -54,34 +54,13 @@ in
   xdg.dataFile."icons/Adwaita".source =
     "${pkgs.adwaita-icon-theme}/share/icons/Adwaita";
 
-  # Point amane at the flake-managed shell sources (machine-local state).
+  # Keep `amane target` pointed at the flake sources so `amane dev` works.
   home.activation.amaneTarget = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     $DRY_RUN_CMD ${amanePkg}/bin/amane target ${amaneConfig}
   '';
 
-  # Idle lock / screen-off; locking goes through amane's session lock IPC.
-  services.hypridle = {
-    enable = true;
-    settings = {
-      general = {
-        lock_cmd = "${amanePkg}/bin/amane ipc call lock";
-        before_sleep_cmd = "${amanePkg}/bin/amane ipc call lock";
-        after_sleep_cmd = "${pkgs.niri}/bin/niri msg action power-on-monitors";
-      };
-
-      listener = [
-        {
-          timeout = 300;
-          on-timeout = "${amanePkg}/bin/amane ipc call lock";
-        }
-        {
-          timeout = 330;
-          on-timeout = "${pkgs.niri}/bin/niri msg action power-off-monitors";
-          on-resume = "${pkgs.niri}/bin/niri msg action power-on-monitors";
-        }
-      ];
-    };
-  };
+  # Session runs the Nix-built shell; stop it before `amane dev` takes over.
+  programs.bash.shellAliases.amane-dev = "pkill -x amane-shell; amane dev";
 
   services.mako.enable = false;
   services.polkit-gnome.enable = true;
