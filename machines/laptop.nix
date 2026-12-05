@@ -139,7 +139,11 @@
   };
 
 
-  fonts.packages = [ pkgs.dejavu_fonts ];
+  fonts.packages = [
+    pkgs.dejavu_fonts
+    # EpochShell bar/launcher glyphs (JetBrainsMono Nerd Font Propo).
+    pkgs.nerd-fonts.jetbrains-mono
+  ];
 
   users.users."caleb" = {
     isNormalUser = true;

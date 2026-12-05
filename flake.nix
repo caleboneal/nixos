@@ -27,9 +27,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+
+    # Quickshell-based desktop shell (bar, launcher, notifications, wallpaper).
+    # Keeps its own nixpkgs: it tracks unstable Quickshell features.
+    epochshell.url = "github:bjsemrad/EpochShell";
   };
 
-  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, lanzaboote, ... }: {
+  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, lanzaboote, epochshell, ... }: {
     nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -74,9 +78,11 @@
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
+          home-manager.extraSpecialArgs = { inherit epochshell; };
           home-manager.sharedModules = [
             rex.homeManagerModules.default
             zen-browser.homeModules.beta
+            epochshell.homeManagerModules.default
           ];
           home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
         }
@@ -95,9 +101,11 @@
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
+          home-manager.extraSpecialArgs = { inherit epochshell; };
           home-manager.sharedModules = [
             rex.homeManagerModules.default
             zen-browser.homeModules.beta
+            epochshell.homeManagerModules.default
           ];
           home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
         }

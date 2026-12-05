@@ -19,6 +19,8 @@ output "ASUSTek COMPUTER INC VG259QM M4LMQS208372" {
 
 layout {
     gaps 8
+    // Required with place-within-backdrop so the shell wallpaper shows through.
+    background-color "transparent"
     center-focused-column "never"
     preset-column-widths {
         proportion 0.33333
@@ -28,9 +30,30 @@ layout {
     default-column-width { proportion 1.0; }
     focus-ring {
         width 2
-        active-color "#89b4fa"
-        inactive-color "#45475a"
+        // Ayu Dark
+        active-color "#39bae6"
+        inactive-color "#1b1f29"
     }
+}
+
+// Frost shell panels against the wallpaper (matches bar/launcher blur).
+layer-rule {
+    match namespace="^(quickshell|epochshell-.*)$"
+    popups {
+        background-effect {
+            xray true
+        }
+    }
+}
+
+// Keep the shell wallpaper visible in the overview zoom-out.
+layer-rule {
+    match namespace="^epochshell-wallpaper$"
+    place-within-backdrop true
+}
+
+clipboard {
+    disable-primary
 }
 
 prefer-no-csd
@@ -39,7 +62,7 @@ screenshot-path "~/Pictures/Screenshots/Screenshot-%Y-%m-%d-%H-%M-%S.png"
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+T hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
-    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "fuzzel"; }
+    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "epochctl" "launcher" "open"; }
     Mod+E hotkey-overlay-title="Open the file manager" { spawn "nautilus"; }
     Mod+S hotkey-overlay-title="Open Zen Browser" { spawn "zen-beta"; }
     Mod+L hotkey-overlay-title="Lock the screen" { spawn "hyprlock"; }
@@ -73,7 +96,7 @@ binds {
     Mod+Period { consume-or-expel-window-right; }
     Mod+R { switch-preset-column-width; }
     Mod+Minus { set-column-width "-10%"; }
-    Mod+Equal { set-column-width "+10%"; }
+    Mod+equal { set-column-width "+10%"; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
     Mod+C { center-column; }

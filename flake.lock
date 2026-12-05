@@ -15,6 +15,70 @@
         "type": "github"
       }
     },
+    "epochctl": {
+      "inputs": {
+        "nixpkgs": [
+          "epochshell",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796313899,
+        "narHash": "sha256-Ll9BImn+RYWfOUQFVFT4MAUW+0PcgXsuaIvJGv3rFPY=",
+        "owner": "bjsemrad",
+        "repo": "epochctl",
+        "rev": "36f4e50d4985e1e46097970ab4784cd95197ceec",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bjsemrad",
+        "repo": "epochctl",
+        "type": "github"
+      }
+    },
+    "epochoxide": {
+      "inputs": {
+        "nixpkgs": [
+          "epochshell",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796313885,
+        "narHash": "sha256-SSGeJyXSh234bcCZi6N1S7wNP9823on/a09a7K1k6As=",
+        "owner": "bjsemrad",
+        "repo": "epochoxide",
+        "rev": "e717cb56b99aeb742d32eaa299968eef0b6b181b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bjsemrad",
+        "repo": "epochoxide",
+        "type": "github"
+      }
+    },
+    "epochshell": {
+      "inputs": {
+        "epochctl": "epochctl",
+        "epochoxide": "epochoxide",
+        "home-manager": "home-manager",
+        "nixpkgs": "nixpkgs",
+        "quickshell": "quickshell"
+      },
+      "locked": {
+        "lastModified": 1796313967,
+        "narHash": "sha256-LKQYVif2lgSriHo2oDb47H1w0u43QZEqkHXxRqPnGng=",
+        "owner": "bjsemrad",
+        "repo": "EpochShell",
+        "rev": "48af22beaa8de99463483982ab9f614cc1df14db",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bjsemrad",
+        "repo": "EpochShell",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -48,6 +112,27 @@
       }
     },
     "home-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "epochshell",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796309565,
+        "narHash": "sha256-iWVYnOfaPAyAwOsmObU2mZxdvAm70yruQ+hnThl5syw=",
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "type": "github"
+      }
+    },
+    "home-manager_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
@@ -116,6 +201,20 @@
     },
     "nixpkgs": {
       "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-F5k2iGWFHyuGmoT591I+1h26ZbdInh3jETd62cCn8W4=",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1133805.c555305170f8/nixexprs.tar.zst"
+      },
+      "original": {
+        "id": "nixpkgs",
+        "ref": "nixos-unstable",
+        "type": "indirect"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
         "lastModified": 1795963614,
         "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
         "owner": "nixos",
@@ -130,7 +229,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
+    "nixpkgs_3": {
       "locked": {
         "lastModified": 1789632929,
         "narHash": "sha256-j08lBbqaYwjsW0xy6Dh4MNZpQ/oSvLU1MLAo38OXphM=",
@@ -165,9 +264,30 @@
         "type": "github"
       }
     },
+    "quickshell": {
+      "inputs": {
+        "nixpkgs": [
+          "epochshell",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792651682,
+        "narHash": "sha256-TiCGqLMpNIy7FERewgfKVluPsLVF96uc6x6xwZnMjdQ=",
+        "owner": "quickshell-mirror",
+        "repo": "quickshell",
+        "rev": "9b0f339b19057f4731bf3b48293307d7ef241671",
+        "type": "github"
+      },
+      "original": {
+        "owner": "quickshell-mirror",
+        "repo": "quickshell",
+        "type": "github"
+      }
+    },
     "rex": {
       "inputs": {
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1794347992,
@@ -182,10 +302,11 @@
     },
     "root": {
       "inputs": {
-        "home-manager": "home-manager",
+        "epochshell": "epochshell",
+        "home-manager": "home-manager_2",
         "lanzaboote": "lanzaboote",
         "nixos-wsl": "nixos-wsl",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "rex": "rex",
         "silent-sddm": "silent-sddm",
         "zen-browser": "zen-browser"

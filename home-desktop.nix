@@ -1,5 +1,13 @@
-{ pkgs, ... }:
+{ pkgs, config, lib, epochshell, ... }:
 
+let
+  # Quickshell from EpochShell is built against unstable Qt; GraphicalEffects lives in qt5compat.
+  # Match that nixpkgs so the QML module ABI lines up with the wrapped binary.
+  epkgs = import epochshell.inputs.nixpkgs {
+    system = pkgs.stdenv.hostPlatform.system;
+  };
+  qt5compatQml = "${epkgs.qt6.qt5compat}/lib/qt-6/qml";
+in
 {
   home.packages = with pkgs; [
     nautilus
@@ -7,7 +15,25 @@
     wl-clipboard
     xwayland-satellite
     gtkwave
+    # Freedesktop icons for the bar / launcher (Nerd Font covers glyph icons).
+    adwaita-icon-theme
+    papirus-icon-theme
+    # Also via HM so a user activation (no sudo) is enough before nixos-rebuild.
+    nerd-fonts.jetbrains-mono
   ];
+
+  gtk = {
+    enable = true;
+    iconTheme = {
+      name = "Papirus-Dark";
+      package = pkgs.papirus-icon-theme;
+    };
+    font = {
+      name = "JetBrainsMono Nerd Font Propo";
+      package = pkgs.nerd-fonts.jetbrains-mono;
+      size = 11;
+    };
+  };
 
   # Secondary compositor (niri is the default session). The package and portal come
   # from the NixOS `programs.hyprland` module, so Home Manager only writes the config.
@@ -41,8 +67,9 @@
         gaps_in = 4;
         gaps_out = 8;
         border_size = 2;
-        "col.active_border" = "rgb(89b4fa)";
-        "col.inactive_border" = "rgb(45475a)";
+        # Ayu Dark
+        "col.active_border" = "rgb(57,186,230)";
+        "col.inactive_border" = "rgb(27,31,41)";
       };
 
       scrolling = {
@@ -56,7 +83,7 @@
 
       bind = [
         "$mod, Return, exec, ghostty"
-        "$mod, Space, exec, fuzzel"
+        "$mod, Space, exec, epochctl launcher open"
         "$mod, E, exec, nautilus"
         "$mod, S, exec, zen-beta"
         "$mod, L, exec, hyprlock"
@@ -116,9 +143,54 @@
     };
     enableBashIntegration = true;
   };
-  
+
   programs.firefox.enable = true;
-  programs.fuzzel.enable = true;
+
+  # Quickshell desktop shell (bar / launcher / notifications / wallpaper).
+  programs.epochshell = {
+    enable = true;
+    settings = {
+      theme = "ayu-dark";
+      fontFamily = "JetBrainsMono Nerd Font Propo";
+      barOpacity = 0.85;
+      blur = true;
+      blurPopups = true;
+    };
+    wallpaper = {
+      backend = "shell";
+      fitMode = "cover";
+      directories = [ "${config.xdg.dataHome}/wallpapers" ];
+    };
+    epochoxide.settings = {
+      icon_theme = "Papirus-Dark";
+    };
+    # Keep hypridle + hyprlock (custom Windows reboot actions on the lock screen).
+    idle.enable = false;
+  };
+
+  # Upstream ships ayu-dark disabled; enable it as a user theme.
+  xdg.dataFile."epochshell/themes/ayu-dark.toml".source = ./config/ayu-dark.toml;
+
+  xdg.dataFile."wallpapers/IMG_1799.png".source = ./images/IMG_1799.png;
+  xdg.dataFile."wallpapers/Supergirl.png".source = ./images/Supergirl.png;
+
+  # useUserPackages only refreshes /etc/profiles on nixos-rebuild; link icons into
+  # XDG_DATA_HOME so EpochShell sees Papirus without waiting for that.
+  xdg.dataFile."icons/Papirus".source =
+    "${pkgs.papirus-icon-theme}/share/icons/Papirus";
+  xdg.dataFile."icons/Papirus-Dark".source =
+    "${pkgs.papirus-icon-theme}/share/icons/Papirus-Dark";
+  xdg.dataFile."icons/Adwaita".source =
+    "${pkgs.adwaita-icon-theme}/share/icons/Adwaita";
+
+  # Seed Ayu wallpaper once; later picks from the shell strip win.
+  home.activation.epochshellWallpaperDefault = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    state="''${XDG_STATE_HOME:-$HOME/.local/state}/epochshell/wallpaper"
+    if [ ! -f "$state" ]; then
+      mkdir -p "$(dirname "$state")"
+      printf '%s\n' "${config.xdg.dataHome}/wallpapers/IMG_1799.png" > "$state"
+    fi
+  '';
 
   programs.hyprlock = {
     enable = true;
@@ -151,11 +223,12 @@
           font_family = "\"DejaVu Sans\"";
           placeholder_text = "Password";
           fail_text = "$PAMFAIL";
-          font_color = "rgb(205, 214, 244)";
-          inner_color = "rgb(30, 30, 46)";
-          outer_color = "rgb(137, 180, 250)";
-          check_color = "rgb(166, 227, 161)";
-          fail_color = "rgb(243, 139, 168)";
+          # Ayu Dark
+          font_color = "rgb(191, 189, 182)";
+          inner_color = "rgb(13, 16, 23)";
+          outer_color = "rgb(57, 186, 230)";
+          check_color = "rgb(170, 217, 76)";
+          fail_color = "rgb(217, 87, 87)";
         }
       ];
 
@@ -165,7 +238,7 @@
           text = "$TIME";
           font_size = 64;
           font_family = "\"DejaVu Sans\"";
-          color = "rgb(205, 214, 244)";
+          color = "rgb(191, 189, 182)";
           position = "0, 80";
           halign = "center";
           valign = "center";
@@ -176,7 +249,7 @@
           onclick = "systemctl reboot";
           font_size = 18;
           font_family = "\"DejaVu Sans\"";
-          color = "rgb(137, 180, 250)";
+          color = "rgb(89, 194, 255)";
           position = "-140, 60";
           halign = "center";
           valign = "bottom";
@@ -187,7 +260,7 @@
           onclick = "systemctl poweroff";
           font_size = 18;
           font_family = "\"DejaVu Sans\"";
-          color = "rgb(243, 139, 168)";
+          color = "rgb(217, 87, 87)";
           position = "0, 60";
           halign = "center";
           valign = "bottom";
@@ -198,7 +271,7 @@
           onclick = "sudo /run/current-system/sw/bin/reboot-to-windows";
           font_size = 18;
           font_family = "\"DejaVu Sans\"";
-          color = "rgb(166, 227, 161)";
+          color = "rgb(170, 217, 76)";
           position = "140, 60";
           halign = "center";
           valign = "bottom";
@@ -229,49 +302,20 @@
       ];
     };
   };
-  services.mako.enable = true;
-  services.polkit-gnome.enable = true;
+
+  # EpochShell is the notification server; avoid a second daemon.
+  services.mako.enable = false;
+  # EpochShell registers its own polkit agent.
+  services.polkit-gnome.enable = false;
   services.network-manager-applet.enable = true;
   xsession.preferStatusNotifierItems = true;
 
-  programs.waybar = {
-    enable = true;
-    systemd.enable = true;
-    settings.mainBar = {
-      layer = "top";
-      position = "top";
-      # Modules for the other compositor fail to start and are skipped.
-      modules-left = [ "niri/workspaces" "niri/window" "hyprland/workspaces" "hyprland/window" ];
-      modules-center = [ "clock" ];
-      modules-right = [ "pulseaudio" "network" "tray" ];
-      clock.format = "{:%a %b %d  %H:%M}";
-      "niri/window".max-length = 60;
-      pulseaudio = {
-        format = "Volume {volume}%";
-        format-muted = "Muted";
-        on-click = "pavucontrol";
-      };
-      network = {
-        format-ethernet = "{ifname}: {ipaddr}";
-        format-wifi = "{essid} ({signalStrength}%)";
-        format-disconnected = "Offline";
-      };
-    };
-  };
+  programs.waybar.enable = false;
 
-  systemd.user.services.swaybg = {
-    Unit = {
-      Description = "Desktop wallpaper";
-      After = [ "graphical-session.target" ];
-      PartOf = [ "graphical-session.target" ];
-      ConditionEnvironment = "WAYLAND_DISPLAY";
-    };
-    Service = {
-      ExecStart = "${pkgs.swaybg}/bin/swaybg -m fill -i ${./images/IMG_1799.png}";
-      Restart = "on-failure";
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
-  };
+  # Upstream quickshell wrap omits qt5compat; EpochShell imports Qt5Compat.GraphicalEffects.
+  systemd.user.services.epochshell.Service.Environment = [
+    "NIXPKGS_QT6_QML_IMPORT_PATH=${qt5compatQml}"
+  ];
 
   xdg.configFile."niri/config.kdl".source = ./config/niri.kdl;
 }
