@@ -1,5 +1,5 @@
 {
-  description = "NixOS WSL config";
+  description = "NixOS configs for desktop, laptop, pi, and WSL";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
@@ -39,83 +39,69 @@
         packages = with pkgs; [ rustc cargo rust-analyzer ];
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
+
+    mkHost = {
+      system,
+      modules,
+      homeModules ? [ ./modules/home/common.nix ],
+      sharedModules ? [ rex.homeManagerModules.default ],
+      extraSpecialArgs ? {},
+    }:
+      nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = modules ++ [
+          ./modules/nixos/common.nix
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.extraSpecialArgs = extraSpecialArgs;
+            home-manager.sharedModules = sharedModules;
+            home-manager.users.caleb.imports = homeModules;
+          }
+        ];
+      };
+
+    graphicalHome = {
+      homeModules = [
+        ./modules/home/common.nix
+        ./modules/home/graphical.nix
+      ];
+      sharedModules = [
+        rex.homeManagerModules.default
+        zen-browser.homeModules.beta
+      ];
+      extraSpecialArgs = { inherit amane; };
+    };
   in
   {
     devShells.x86_64-linux.amane = amaneDevShell "x86_64-linux";
     devShells.aarch64-linux.amane = amaneDevShell "aarch64-linux";
 
-    nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
+    nixosConfigurations.wsl = mkHost {
       system = "x86_64-linux";
       modules = [
         nixos-wsl.nixosModules.default
-        ./machines/wsl.nix
-        ./configuration.nix
-
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.sharedModules = [ rex.homeManagerModules.default ];
-          home-manager.users.caleb = import ./home.nix;
-        }
+        ./hosts/wsl
       ];
     };
 
-    nixosConfigurations.pi = nixpkgs.lib.nixosSystem {
+    nixosConfigurations.pi = mkHost {
       system = "aarch64-linux";
-      modules = [
-        ./machines/pi.nix
-        ./configuration.nix
-
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.sharedModules = [ rex.homeManagerModules.default ];
-          home-manager.users.caleb = import ./home.nix;
-        }
-      ];
+      modules = [ ./hosts/pi ];
     };
 
-    nixosConfigurations.desktop = nixpkgs.lib.nixosSystem {
+    nixosConfigurations.desktop = mkHost (graphicalHome // {
+      system = "x86_64-linux";
+      modules = [ ./hosts/desktop ];
+    });
+
+    nixosConfigurations.laptop = mkHost (graphicalHome // {
       system = "x86_64-linux";
       modules = [
-        ./machines/desktop.nix
-        ./configuration.nix
-
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit amane; };
-          home-manager.sharedModules = [
-            rex.homeManagerModules.default
-            zen-browser.homeModules.beta
-          ];
-          home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
-        }
-      ];
-    };
-
-    nixosConfigurations.laptop = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./machines/laptop.nix
-        ./configuration.nix
+        ./hosts/laptop
         lanzaboote.nixosModules.lanzaboote
-
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit amane; };
-          home-manager.sharedModules = [
-            rex.homeManagerModules.default
-            zen-browser.homeModules.beta
-          ];
-          home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
-        }
       ];
-    };
+    });
   };
 }

@@ -2,7 +2,7 @@ use amane::{Full, Image, Layer, LayerWindow, Monitor, Parent, Rectangle, Zone};
 
 fn wallpaper_path() -> String {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/home/caleb".into());
-    format!("{home}/.local/share/wallpapers/IMG_1799.png")
+    format!("{home}/.local/share/wallpapers/spiderverse.jpg")
 }
 
 pub fn view(_monitor: &Monitor) -> LayerWindow {

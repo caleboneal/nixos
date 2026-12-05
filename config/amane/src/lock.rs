@@ -15,7 +15,7 @@ const FIELD: &str = "#0d1017";
 
 fn wallpaper_path() -> String {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/home/caleb".into());
-    format!("{home}/.local/share/wallpapers/IMG_1799.png")
+    format!("{home}/.local/share/wallpapers/spiderverse.jpg")
 }
 
 pub fn view(_: &Monitor) -> LayerWindow {

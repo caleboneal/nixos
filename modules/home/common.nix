@@ -22,7 +22,7 @@
   programs.helix = {
     enable = true;
   };
-  xdg.configFile."helix/config.toml".source = ./config/helix.toml;
+  xdg.configFile."helix/config.toml".source = ../../config/helix.toml;
 
   programs.gpg.enable = true;
 
@@ -101,7 +101,7 @@
   programs.starship = {
     enable = true;
   };
-  xdg.configFile."starship.toml".source = ./config/starship.toml;
+  xdg.configFile."starship.toml".source = ../../config/starship.toml;
 
   programs.home-manager.enable = true;
 }

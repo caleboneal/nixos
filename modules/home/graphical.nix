@@ -17,6 +17,7 @@ in
     papirus-icon-theme
     nerd-fonts.jetbrains-mono
     amanePkg
+    blender
   ];
 
   gtk = {
@@ -43,7 +44,8 @@ in
 
   programs.firefox.enable = true;
 
-  xdg.dataFile."wallpapers/IMG_1799.png".source = ./images/IMG_1799.png;
+  xdg.dataFile."wallpapers/IMG_1799.png".source = ../../images/IMG_1799.png;
+  xdg.dataFile."wallpapers/spiderverse.jpg".source = ../../images/spiderverse.jpg;
 
   xdg.dataFile."icons/Papirus".source =
     "${pkgs.papirus-icon-theme}/share/icons/Papirus";
@@ -86,5 +88,5 @@ in
   services.network-manager-applet.enable = true;
   xsession.preferStatusNotifierItems = true;
 
-  xdg.configFile."niri/config.kdl".source = ./config/niri.kdl;
+  xdg.configFile."niri/config.kdl".source = ../../config/niri.kdl;
 }
