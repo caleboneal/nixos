@@ -172,7 +172,6 @@ in
   xdg.dataFile."epochshell/themes/ayu-dark.toml".source = ./config/ayu-dark.toml;
 
   xdg.dataFile."wallpapers/IMG_1799.png".source = ./images/IMG_1799.png;
-  xdg.dataFile."wallpapers/Supergirl.png".source = ./images/Supergirl.png;
 
   # useUserPackages only refreshes /etc/profiles on nixos-rebuild; link icons into
   # XDG_DATA_HOME so EpochShell sees Papirus without waiting for that.
