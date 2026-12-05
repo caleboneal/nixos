@@ -22,6 +22,12 @@
       options = [ "fmask=0077" "dmask=0077" ];
     };
 
+  fileSystems."/mnt/storage" = {
+    device = "/dev/disk/by-uuid/5d7667bb-85bb-4977-98a7-ec51f43bb701";
+    fsType = "ext4";
+    options = [ "nofail" "noatime" ];
+  };
+
   swapDevices = [ { device = "/dev/disk/by-uuid/3d5a7597-a023-47d3-96d0-ea77fd56392b"; }];
   boot.resumeDevice = "/dev/disk/by-uuid/3d5a7597-a023-47d3-96d0-ea77fd56392b";
   powerManagement.enable = true;
@@ -47,6 +53,14 @@
   programs.niri.enable = true;
   # Secondary compositor; registers a "Hyprland" session in SDDM (niri stays the default).
   programs.hyprland.enable = true;
+
+  programs.steam = {
+    enable = true;
+    remotePlay.openFirewall = true;
+    localNetworkGameTransfers.openFirewall = true;
+  };
+  # 32-bit GL/Vulkan for Proton and older Steam titles.
+  hardware.graphics.enable32Bit = true;
 
   # hyprlock authenticates through its own PAM service. Home Manager installs
   # the program, but cannot write this system file.

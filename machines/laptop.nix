@@ -54,6 +54,14 @@
   # Secondary compositor; registers a "Hyprland" session in SDDM (niri stays the default).
   programs.hyprland.enable = true;
 
+  programs.steam = {
+    enable = true;
+    remotePlay.openFirewall = true;
+    localNetworkGameTransfers.openFirewall = true;
+  };
+  # 32-bit GL/Vulkan for Proton and older Steam titles.
+  hardware.graphics.enable32Bit = true;
+
   # hyprlock authenticates through its own PAM service. Home Manager installs
   # the program, but cannot write this system file.
   security.pam.services.hyprlock = { };
