@@ -18,7 +18,7 @@ impl Service for Clock {
     }
 
     fn update(&mut self) -> bool {
-        let time = amane::output("date +%H:%M");
+        let time = amane::output("date +%l:%M");
         let changed = time != self.time;
         self.time = time;
         changed

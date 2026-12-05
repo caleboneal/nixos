@@ -102,6 +102,9 @@
 
   fonts.packages = [
     pkgs.dejavu_fonts
+    pkgs.noto-fonts
+    pkgs.noto-fonts-cjk-sans
+    pkgs.noto-fonts-emoji
     pkgs.nerd-fonts.jetbrains-mono
   ];
 

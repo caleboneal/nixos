@@ -71,9 +71,6 @@ binds {
     Mod+Shift+Up { move-window-up; }
     Mod+Shift+Right { move-column-right; }
 
-    Mod+Alt+Left  { spawn-sh "niri msg action focus-column-left && niri msg action center-column"; }
-    Mod+Alt+Right { spawn-sh "niri msg action focus-column-right && niri msg action center-column"; }
-
     Mod+Page_Down { focus-workspace-down; }
     Mod+Page_Up { focus-workspace-up; }
     Mod+Shift+Page_Down { move-column-to-workspace-down; }
