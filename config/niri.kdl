@@ -19,7 +19,7 @@ output "ASUSTek COMPUTER INC VG259QM M4LMQS208372" {
 
 layout {
     gaps 8
-    // Required with place-within-backdrop so the shell wallpaper shows through.
+    // Required so the amane wallpaper layer shows through.
     background-color "transparent"
     center-focused-column "never"
     preset-column-widths {
@@ -36,19 +36,9 @@ layout {
     }
 }
 
-// Frost shell panels against the wallpaper (matches bar/launcher blur).
+// Keep the amane wallpaper visible in the overview zoom-out.
 layer-rule {
-    match namespace="^(quickshell|epochshell-.*)$"
-    popups {
-        background-effect {
-            xray true
-        }
-    }
-}
-
-// Keep the shell wallpaper visible in the overview zoom-out.
-layer-rule {
-    match namespace="^epochshell-wallpaper$"
+    match namespace="^amane$"
     place-within-backdrop true
 }
 
@@ -59,13 +49,17 @@ clipboard {
 prefer-no-csd
 screenshot-path "~/Pictures/Screenshots/Screenshot-%Y-%m-%d-%H-%M-%S.png"
 
+spawn-at-startup "amane" "run"
+// Replace the old greeter: session starts unlocked, then amane locks immediately.
+spawn-at-startup "sh" "-c" "sleep 1 && amane ipc call lock"
+
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+T hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
-    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "epochctl" "launcher" "open"; }
+    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "fuzzel"; }
     Mod+E hotkey-overlay-title="Open the file manager" { spawn "nautilus"; }
     Mod+S hotkey-overlay-title="Open Zen Browser" { spawn "zen-beta"; }
-    Mod+L hotkey-overlay-title="Lock the screen" { spawn "hyprlock"; }
+    Mod+L hotkey-overlay-title="Lock the screen" { spawn "amane" "ipc" "call" "lock"; }
     Mod+Q { close-window; }
 
     Mod+Left { focus-column-left; }
@@ -76,6 +70,9 @@ binds {
     Mod+Shift+Down { move-window-down; }
     Mod+Shift+Up { move-window-up; }
     Mod+Shift+Right { move-column-right; }
+
+    Mod+Alt+Left  { spawn-sh "niri msg action focus-column-left && niri msg action center-column"; }
+    Mod+Alt+Right { spawn-sh "niri msg action focus-column-right && niri msg action center-column"; }
 
     Mod+Page_Down { focus-workspace-down; }
     Mod+Page_Up { focus-workspace-up; }
@@ -96,7 +93,7 @@ binds {
     Mod+Period { consume-or-expel-window-right; }
     Mod+R { switch-preset-column-width; }
     Mod+Minus { set-column-width "-10%"; }
-    Mod+equal { set-column-width "+10%"; }
+    Mod+Equal { set-column-width "+10%"; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
     Mod+C { center-column; }

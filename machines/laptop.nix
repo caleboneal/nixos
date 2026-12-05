@@ -1,8 +1,10 @@
 { config, lib, pkgs, modulesPath, ... }:
 
 {
-  imports =
-    [ (modulesPath + "/installer/scan/not-detected.nix") ];
+  imports = [
+    (modulesPath + "/installer/scan/not-detected.nix")
+    ../modules/autologin-niri.nix
+  ];
 
   boot.initrd.availableKernelModules = [ "xhci_pci" "thunderbolt" "nvme" "uas" "sd_mod" ];
   boot.initrd.kernelModules = [ ];
@@ -49,10 +51,8 @@
 
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
-  
+
   programs.niri.enable = true;
-  # Secondary compositor; registers a "Hyprland" session in SDDM (niri stays the default).
-  programs.hyprland.enable = true;
 
   programs.steam = {
     enable = true;
@@ -61,32 +61,6 @@
   };
   # 32-bit GL/Vulkan for Proton and older Steam titles.
   hardware.graphics.enable32Bit = true;
-
-  # hyprlock authenticates through its own PAM service. Home Manager installs
-  # the program, but cannot write this system file.
-  security.pam.services.hyprlock = { };
-
-  services.displayManager.sddm = {
-    enable = true;
-    wayland.enable = true;
-    wayland.compositorCommand =
-      let
-        westonIni = (pkgs.formats.ini { }).generate "weston.ini" {
-          libinput = {
-            enable-tap = true;
-            left-handed = false;
-          };
-          keyboard = {
-            keymap_model = "pc104";
-            keymap_layout = "us";
-            keymap_variant = "";
-            keymap_options = "terminate:ctrl_alt_bksp";
-          };
-        };
-      in
-      "${lib.getExe pkgs.weston} --shell=kiosk -c ${westonIni}";
-  };
-  services.displayManager.defaultSession = "niri";
 
   environment.systemPackages =
     let
@@ -111,7 +85,7 @@
       pkgs.sbctl
     ];
 
-  # Lets hyprlock's "Windows" button run the script without a password prompt.
+  # Lets the amane lock screen "Windows" button run the script without a password prompt.
   security.sudo.extraRules = [{
     users = [ "caleb" ];
     commands = [{
@@ -119,24 +93,6 @@
       options = [ "NOPASSWD" ];
     }];
   }];
-
-  # SilentSDDM with its default theme ("rei"). The module sets sddm.theme itself.
-  programs.silentSDDM = {
-    enable = true;
-    theme = "default";
-    # Keep weston (see the compositorCommand override above) instead of the
-    # module's default kwin.
-    wayland = {
-      enable = true;
-      compositor = "weston";
-    };
-    # Login screen image. The file is copied into the theme's backgrounds dir by basename.
-    backgrounds.alaska = ../images/IMG_1799.png;
-    # SilentSDDM shows the lock screen first and the login screen after a keypress,
-    # each with its own background.
-    settings.LockScreen.background = "IMG_1799.png";
-    settings.LoginScreen.background = "IMG_1799.png";
-  };
 
   security.rtkit.enable = true;
   services.pipewire = {
@@ -146,10 +102,8 @@
     pulse.enable = true;
   };
 
-
   fonts.packages = [
     pkgs.dejavu_fonts
-    # EpochShell bar/launcher glyphs (JetBrainsMono Nerd Font Propo).
     pkgs.nerd-fonts.jetbrains-mono
   ];
 

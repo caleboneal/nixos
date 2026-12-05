@@ -1,12 +1,13 @@
 { config, lib, pkgs, modulesPath, ... }:
 
 {
-  imports =
-    [ (modulesPath + "/installer/scan/not-detected.nix") ];
+  imports = [
+    (modulesPath + "/installer/scan/not-detected.nix")
+    ../modules/autologin-niri.nix
+  ];
 
   boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "nvme" "usbhid" "uas" "sd_mod" ];
-  # Load amdgpu early so SDDM's Wayland greeter can bind the dGPU (monitors are here;
-  # the Intel iGPU has no outputs and weston otherwise picks it and exits).
+  # Prefer the AMD dGPU early; the Intel iGPU has no connected outputs.
   boot.initrd.kernelModules = [ "amdgpu" ];
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
@@ -49,10 +50,8 @@
 
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true;
-  
+
   programs.niri.enable = true;
-  # Secondary compositor; registers a "Hyprland" session in SDDM (niri stays the default).
-  programs.hyprland.enable = true;
 
   programs.steam = {
     enable = true;
@@ -61,46 +60,6 @@
   };
   # 32-bit GL/Vulkan for Proton and older Steam titles.
   hardware.graphics.enable32Bit = true;
-
-  # hyprlock authenticates through its own PAM service. Home Manager installs
-  # the program, but cannot write this system file.
-  security.pam.services.hyprlock = { };
-
-  services.displayManager.sddm = {
-    enable = true;
-    wayland.enable = true;
-    # Force weston onto the AMD dGPU. Default card probing picks Intel (no CRTCs)
-    # and the greeter exits immediately on boot.
-    wayland.compositorCommand =
-      let
-        westonIni = (pkgs.formats.ini { }).generate "weston.ini" {
-          libinput = {
-            enable-tap = true;
-            left-handed = false;
-          };
-          keyboard = {
-            keymap_model = "pc104";
-            keymap_layout = "us";
-            keymap_variant = "";
-            keymap_options = "terminate:ctrl_alt_bksp";
-          };
-        };
-        sddmWeston = pkgs.writeShellScript "sddm-weston" ''
-          set -eu
-          card_link=/dev/dri/by-path/pci-0000:03:00.0-card
-          for _ in $(seq 1 50); do
-            if [ -e "$card_link" ]; then
-              break
-            fi
-            sleep 0.1
-          done
-          card="$(basename "$(readlink -f "$card_link")")"
-          exec ${lib.getExe pkgs.weston} --shell=kiosk -c ${westonIni} --drm-device="$card"
-        '';
-      in
-      toString sddmWeston;
-  };
-  services.displayManager.defaultSession = "niri";
 
   environment.systemPackages =
     let
@@ -124,7 +83,7 @@
       rebootToWindows
     ];
 
-  # Lets hyprlock's "Windows" button run the script without a password prompt.
+  # Lets the amane lock screen "Windows" button run the script without a password prompt.
   security.sudo.extraRules = [{
     users = [ "caleb" ];
     commands = [{
@@ -132,17 +91,6 @@
       options = [ "NOPASSWD" ];
     }];
   }];
-
-  # SilentSDDM with its default theme ("rei"). The module sets sddm.theme itself.
-  programs.silentSDDM = {
-    enable = true;
-    # Keep weston (see the compositorCommand override above) instead of the
-    # module's default kwin.
-    wayland = {
-      enable = true;
-      compositor = "weston";
-    };
-  };
 
   security.rtkit.enable = true;
   services.pipewire = {
@@ -152,10 +100,8 @@
     pulse.enable = true;
   };
 
-
   fonts.packages = [
     pkgs.dejavu_fonts
-    # EpochShell bar/launcher glyphs (JetBrainsMono Nerd Font Propo).
     pkgs.nerd-fonts.jetbrains-mono
   ];
 

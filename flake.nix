@@ -12,11 +12,6 @@
 
     rex.url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
 
-    silent-sddm = {
-      url = "github:uiriansan/SilentSDDM";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,12 +23,27 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # Quickshell-based desktop shell (bar, launcher, notifications, wallpaper).
-    # Keeps its own nixpkgs: it tracks unstable Quickshell features.
-    epochshell.url = "github:bjsemrad/EpochShell";
+    # Wayland desktop shell (bar / wallpaper / lock), built as one Rust program.
+    amane = {
+      url = "github:MystiaFin/amane";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, silent-sddm, lanzaboote, epochshell, ... }: {
+  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, lanzaboote, amane, ... }:
+  let
+    # LSP toolchain for config/amane (loaded via direnv, not installed globally).
+    amaneDevShell = system:
+      let pkgs = nixpkgs.legacyPackages.${system};
+      in pkgs.mkShell {
+        packages = with pkgs; [ rustc cargo rust-analyzer ];
+        RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+      };
+  in
+  {
+    devShells.x86_64-linux.amane = amaneDevShell "x86_64-linux";
+    devShells.aarch64-linux.amane = amaneDevShell "aarch64-linux";
+
     nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -72,17 +82,15 @@
       modules = [
         ./machines/desktop.nix
         ./configuration.nix
-        silent-sddm.nixosModules.default
 
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit epochshell; };
+          home-manager.extraSpecialArgs = { inherit amane; };
           home-manager.sharedModules = [
             rex.homeManagerModules.default
             zen-browser.homeModules.beta
-            epochshell.homeManagerModules.default
           ];
           home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
         }
@@ -94,18 +102,16 @@
       modules = [
         ./machines/laptop.nix
         ./configuration.nix
-        silent-sddm.nixosModules.default
         lanzaboote.nixosModules.lanzaboote
 
         home-manager.nixosModules.home-manager
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit epochshell; };
+          home-manager.extraSpecialArgs = { inherit amane; };
           home-manager.sharedModules = [
             rex.homeManagerModules.default
             zen-browser.homeModules.beta
-            epochshell.homeManagerModules.default
           ];
           home-manager.users.caleb.imports = [ ./home.nix ./home-desktop.nix ];
         }
