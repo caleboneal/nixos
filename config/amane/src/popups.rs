@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use amane::{
-    AccessPoint, Animation, Audio, Blend, Bluetooth, BluetoothDevice, Center, Color, Column, End,
-    Full, Image, Key, Keyboard, Layer, LayerWindow, Link, Network, Padding, Parent, Point, Pointer,
-    Rectangle, Row, ScrollArea, Service, Shadow, Stack, Start, Text, TextInput, Weight, Widget, Zone,
-    children,
+    AccessPoint, Align, Animation, Audio, Blend, Bluetooth, BluetoothDevice, Center, Color, Column,
+    Full, Image, Key, Keyboard, Layer, LayerWindow, Link, Media, MediaPlayer, Monitor, Network,
+    Padding, Parent, Point, Pointer, Rectangle, Row, ScrollArea, Service, Shadow, Stack, Start,
+    Text, TextInput, Weight, Widget, Workspaces, Zone, children,
 };
 
 use crate::anim::{self, Track};
@@ -21,6 +22,7 @@ static THEME_ROW_ANIM: LazyLock<Track<usize, f32>> = LazyLock::new(|| Track::new
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PopupKind {
+    Media,
     Network,
     Bluetooth,
     Audio,
@@ -28,20 +30,34 @@ pub enum PopupKind {
     Power,
 }
 
+struct MonitorPopup {
+    last_kind: Option<PopupKind>,
+    visibility: Animation,
+}
+
+impl MonitorPopup {
+    fn new() -> Self {
+        Self {
+            last_kind: None,
+            visibility: Animation::new(0.0).duration(anim::OVERLAY),
+        }
+    }
+}
+
 pub struct Popups {
     active: Option<PopupKind>,
-    last_active: Option<PopupKind>,
+    monitor: Option<String>,
     wifi_prompt_ssid: Option<String>,
-    visibility: Animation,
+    monitors: HashMap<String, MonitorPopup>,
 }
 
 impl Service for Popups {
     fn new() -> Self {
         Self {
             active: None,
-            last_active: None,
+            monitor: None,
             wifi_prompt_ssid: None,
-            visibility: Animation::new(0.0).duration(anim::OVERLAY),
+            monitors: HashMap::new(),
         }
     }
 
@@ -49,23 +65,39 @@ impl Service for Popups {
 }
 
 impl Popups {
-    pub fn is_open(kind: PopupKind) -> bool {
-        Self::read().active == Some(kind)
+    pub fn is_open_on(kind: PopupKind, monitor: &str) -> bool {
+        let state = Self::read();
+        state.active == Some(kind) && state.monitor.as_deref() == Some(monitor)
     }
 
-    pub fn toggle(kind: PopupKind) {
+    pub fn toggle_on(kind: PopupKind, monitor: &str) {
         let opening = {
             let mut popups = Self::write();
-            if popups.active == Some(kind) {
+            let same_popup =
+                popups.active == Some(kind) && popups.monitor.as_deref() == Some(monitor);
+            if same_popup {
                 popups.active = None;
+                popups.monitor = None;
                 popups.wifi_prompt_ssid = None;
-                popups.visibility.to(0.0);
+                for entry in popups.monitors.values_mut() {
+                    entry.visibility.to(0.0);
+                }
                 false
             } else {
+                for (name, entry) in &mut popups.monitors {
+                    if name != monitor {
+                        entry.visibility.to(0.0);
+                    }
+                }
+                let entry = popups
+                    .monitors
+                    .entry(monitor.to_string())
+                    .or_insert_with(MonitorPopup::new);
+                entry.last_kind = Some(kind);
+                entry.visibility.to(1.0);
                 popups.active = Some(kind);
-                popups.last_active = Some(kind);
+                popups.monitor = Some(monitor.to_string());
                 popups.wifi_prompt_ssid = None;
-                popups.visibility.to(1.0);
                 true
             }
         };
@@ -92,8 +124,11 @@ impl Popups {
         let was_bluetooth = {
             let mut popups = Self::write();
             let prev = popups.active.take();
+            popups.monitor = None;
             popups.wifi_prompt_ssid = None;
-            popups.visibility.to(0.0);
+            for entry in popups.monitors.values_mut() {
+                entry.visibility.to(0.0);
+            }
             prev == Some(PopupKind::Bluetooth)
         };
 
@@ -119,43 +154,78 @@ impl Popups {
     }
 }
 
+pub fn focused_monitor() -> Option<String> {
+    let workspaces = Workspaces::read();
+    let list = workspaces.list();
+    list.iter()
+        .find(|w| w.focused())
+        .and_then(|w| w.output())
+        .or_else(|| list.iter().find(|w| w.active()).and_then(|w| w.output()))
+        .map(str::to_string)
+}
+
 pub fn toggle_theme_ipc(_: &[String]) -> String {
-    Popups::toggle(PopupKind::Theme);
-    if Popups::is_open(PopupKind::Theme) {
+    let Some(monitor) = focused_monitor() else {
+        Popups::close();
+        return String::from("closed");
+    };
+    Popups::toggle_on(PopupKind::Theme, &monitor);
+    if Popups::is_open_on(PopupKind::Theme, &monitor) {
         String::from("opened")
     } else {
         String::from("closed")
     }
 }
 
-pub fn view() -> LayerWindow {
-    let (active, last_active, wifi_prompt, progress) = {
+pub fn view(monitor: &Monitor) -> LayerWindow {
+    let (open, display_kind, wifi_prompt, progress) = {
         let state = Popups::read();
-        (
-            state.active,
-            state.last_active,
-            state.wifi_prompt_ssid.clone(),
-            state.visibility.value(),
-        )
+        let on_this_monitor = state.monitor.as_deref() == Some(monitor.name.as_str());
+        let open = on_this_monitor && state.active.is_some();
+        let (last_kind, progress) = state
+            .monitors
+            .get(&monitor.name)
+            .map(|entry| (entry.last_kind, entry.visibility.value()))
+            .unwrap_or((None, 0.0));
+        let display_kind = if open { state.active } else { last_kind };
+        let wifi_prompt = if open {
+            state.wifi_prompt_ssid.clone()
+        } else {
+            None
+        };
+        (open, display_kind, wifi_prompt, progress)
     };
-    let open = active.is_some();
     let visible = open || progress > 0.0;
+    if !visible {
+        return LayerWindow::new()
+            .width(Full)
+            .height(Full)
+            .layer(Layer::Overlay)
+            .space(Zone::Respect)
+            .keyboard(Keyboard::None)
+            .visible(false)
+            .click_through()
+            .child(Rectangle::new().width(Parent).height(Parent));
+    }
+
     let theme = Theme::current();
     let colors = theme.colors;
 
-    let card: Rectangle = if visible {
-        match active.or(last_active) {
-            Some(PopupKind::Power) => power_popup(colors),
-            Some(PopupKind::Theme) => theme_popup(theme),
-            Some(PopupKind::Network) => network_popup(colors, wifi_prompt),
-            Some(PopupKind::Bluetooth) => bluetooth_popup(colors),
-            Some(PopupKind::Audio) => audio_popup(colors),
-            None => Rectangle::new().width(1.0).height(1.0),
-        }
-        .opacity(progress)
-        .translate(0.0, (1.0 - progress) * -8.0)
-    } else {
-        Rectangle::new().width(1.0).height(1.0)
+    let card: Rectangle = match display_kind {
+        Some(PopupKind::Media) => media_popup(colors),
+        Some(PopupKind::Power) => power_popup(colors),
+        Some(PopupKind::Theme) => theme_popup(theme),
+        Some(PopupKind::Network) => network_popup(colors, wifi_prompt),
+        Some(PopupKind::Bluetooth) => bluetooth_popup(colors),
+        Some(PopupKind::Audio) => audio_popup(colors),
+        None => Rectangle::new().width(1.0).height(1.0),
+    }
+    .opacity(progress)
+    .translate(0.0, (1.0 - progress) * -8.0);
+
+    let (align_x, right_pad) = match display_kind {
+        Some(PopupKind::Media) => (Align::Center, 0.0),
+        _ => (Align::End, 10.0),
     };
 
     let window = LayerWindow::new()
@@ -168,7 +238,7 @@ pub fn view() -> LayerWindow {
         } else {
             Keyboard::None
         })
-        .visible(visible)
+        .visible(true)
         .on_key(|key| {
             if key == Key::Escape {
                 if Popups::has_wifi_prompt() {
@@ -184,11 +254,11 @@ pub fn view() -> LayerWindow {
                 .height(Parent)
                 .padding(Padding {
                     top: 8.0,
-                    right: 10.0,
+                    right: right_pad,
                     bottom: 0.0,
                     left: 0.0,
                 })
-                .align_child(End, Start)
+                .align_child(align_x, Start)
                 .on_click(|_| Popups::close())
                 .child(card),
         );
@@ -1423,4 +1493,325 @@ fn device_list_section(
     ));
 
     section_h
+}
+
+// ---------------------------------------------------------------------------
+// Media Popup
+// ---------------------------------------------------------------------------
+
+fn media_popup(colors: Palette) -> Rectangle {
+    let media = Media::read();
+    let active = media.active().cloned();
+    let players: Vec<MediaPlayer> = media.players().to_vec();
+    drop(media);
+
+    let badge_label = active
+        .as_ref()
+        .map(|p| p.identity())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Idle");
+
+    let badge = Rectangle::new()
+        .width(88.0)
+        .height(22.0)
+        .radius(Full)
+        .fill(colors.surface_active)
+        .padding(Padding {
+            top: 0.0,
+            right: 8.0,
+            bottom: 0.0,
+            left: 8.0,
+        })
+        .align_child(Center, Center)
+        .child(
+            Text::new(badge_label)
+                .size(11.0)
+                .weight(Weight::Medium)
+                .color(colors.fg_muted)
+                .elide(),
+        );
+
+    let mut body: Vec<Box<dyn Widget>> = vec![
+        Box::new(header_row("Media", colors, vec![Box::new(badge)])),
+        Box::new(divider(colors)),
+    ];
+
+    let Some(player) = active else {
+        body.push(Box::new(
+            Rectangle::new()
+                .width(Parent)
+                .height(64.0)
+                .align_child(Center, Center)
+                .child(
+                    Text::new("Nothing playing")
+                        .size(13.0)
+                        .color(colors.fg_muted),
+                ),
+        ));
+        return card_shell(348.0, 142.0, colors, Column::new(body).width(Parent).gap(10.0));
+    };
+
+    let title = if player.title().is_empty() {
+        if player.identity().is_empty() {
+            "Unknown Track"
+        } else {
+            player.identity()
+        }
+    } else {
+        player.title()
+    };
+    let artist = player.artist();
+    let playing = player.playing();
+    let position = player.position();
+    let length = player.length();
+
+    let art = match local_art_path(player.art_url()) {
+        Some(path) => Rectangle::new()
+            .width(56.0)
+            .height(56.0)
+            .radius(9.0)
+            .fill(Image::cover(path).thumbnail(112, 112))
+            .border(1.0, colors.border),
+        None => Rectangle::new()
+            .width(56.0)
+            .height(56.0)
+            .radius(9.0)
+            .fill(colors.surface_active)
+            .border(1.0, colors.border)
+            .align_child(Center, Center)
+            .child(icons::music_note(24.0, colors.accent)),
+    };
+
+    let mut meta: Vec<Box<dyn Widget>> = vec![Box::new(
+        Text::new(title)
+            .size(14.0)
+            .weight(Weight::SemiBold)
+            .color(colors.fg)
+            .elide(),
+    )];
+    if !artist.is_empty() {
+        meta.push(Box::new(
+            Text::new(artist)
+                .size(12.0)
+                .color(colors.fg_muted)
+                .elide(),
+        ));
+    }
+
+    let now_playing = Rectangle::new()
+        .width(Parent)
+        .height(76.0)
+        .radius(10.0)
+        .fill(colors.surface)
+        .padding(10.0)
+        .align_child(Start, Center)
+        .child(
+            Row::new(children![
+                art,
+                Column::new(meta).width(Parent).gap(3.0),
+            ])
+            .width(Parent)
+            .gap(10.0)
+            .align(Center),
+        );
+    body.push(Box::new(now_playing));
+
+    let mut extra_h = 0.0_f32;
+
+    if !length.is_zero() {
+        let ratio = (position.as_secs_f32() / length.as_secs_f32()).clamp(0.0, 1.0);
+        let track_w = 300.0;
+        let fill_w = track_w * ratio;
+
+        let progress_block = Rectangle::new()
+            .width(Parent)
+            .height(38.0)
+            .radius(9.0)
+            .fill(colors.surface)
+            .padding(Padding {
+                top: 7.0,
+                right: 10.0,
+                bottom: 7.0,
+                left: 10.0,
+            })
+            .child(
+                Column::new(children![
+                    Stack::new(children![
+                        Rectangle::new()
+                            .width(track_w)
+                            .height(5.0)
+                            .radius(Full)
+                            .fill(colors.surface_active),
+                        Rectangle::new()
+                            .width(if fill_w > 0.0 { fill_w.max(5.0) } else { 0.0 })
+                            .height(5.0)
+                            .radius(Full)
+                            .fill(colors.accent),
+                    ])
+                    .width(track_w)
+                    .height(5.0),
+                    Row::new(children![
+                        Rectangle::new()
+                            .width(Parent)
+                            .height(14.0)
+                            .align_child(Start, Center)
+                            .child(
+                                Text::new(format_duration(position))
+                                    .size(11.0)
+                                    .color(colors.fg_muted),
+                            ),
+                        Text::new(format_duration(length))
+                            .size(11.0)
+                            .color(colors.fg_muted),
+                    ])
+                    .width(Parent)
+                    .align(Center),
+                ])
+                .width(Parent)
+                .gap(5.0),
+            );
+        body.push(Box::new(progress_block));
+        extra_h += 38.0 + 10.0;
+    }
+
+    let play_icon = if playing {
+        icons::pause(16.0, colors.on_accent)
+    } else {
+        icons::play(16.0, colors.on_accent)
+    };
+
+    let controls_row = Rectangle::new()
+        .width(Parent)
+        .height(32.0)
+        .align_child(Center, Center)
+        .child(
+            Row::new(children![
+                icon_button(icons::prev(15.0, colors.fg), colors.surface, || {
+                    Media::previous();
+                }),
+                Rectangle::new()
+                    .width(42.0)
+                    .height(32.0)
+                    .radius(9.0)
+                    .fill(colors.accent)
+                    .align_child(Center, Center)
+                    .cursor(Pointer)
+                    .on_click(|_| Media::play_pause())
+                    .child(play_icon),
+                icon_button(icons::next(15.0, colors.fg), colors.surface, || {
+                    Media::next();
+                }),
+            ])
+            .gap(10.0)
+            .align(Center),
+        );
+    body.push(Box::new(controls_row));
+    extra_h += 32.0 + 10.0;
+
+    if players.len() > 1 {
+        let mut rows: Vec<Box<dyn Widget>> = Vec::new();
+        for p in &players {
+            let is_active = p.name() == player.name();
+            let toggle_player = p.clone();
+            let label = if p.title().is_empty() {
+                p.identity().to_string()
+            } else if p.identity().is_empty() {
+                p.title().to_string()
+            } else {
+                format!("{} · {}", p.identity(), p.title())
+            };
+            let btn_icon = if p.playing() {
+                icons::pause(12.0, colors.fg)
+            } else {
+                icons::play(12.0, colors.fg)
+            };
+
+            rows.push(Box::new(
+                Rectangle::new()
+                    .width(Parent)
+                    .height(34.0)
+                    .radius(8.0)
+                    .fill(if is_active {
+                        colors.surface_active
+                    } else {
+                        colors.surface
+                    })
+                    .padding(Padding {
+                        top: 5.0,
+                        right: 8.0,
+                        bottom: 5.0,
+                        left: 10.0,
+                    })
+                    .align_child(Start, Center)
+                    .child(
+                        Row::new(children![
+                            Text::new(label)
+                                .size(12.0)
+                                .weight(if is_active {
+                                    Weight::Medium
+                                } else {
+                                    Weight::Regular
+                                })
+                                .color(colors.fg)
+                                .elide(),
+                            Rectangle::new()
+                                .width(24.0)
+                                .height(24.0)
+                                .radius(6.0)
+                                .fill(colors.surface)
+                                .align_child(Center, Center)
+                                .cursor(Pointer)
+                                .on_click(move |_| toggle_player.play_pause())
+                                .child(btn_icon),
+                        ])
+                        .width(Parent)
+                        .gap(8.0)
+                        .align(Center),
+                    ),
+            ));
+        }
+
+        let visible = players.len().clamp(1, 3) as f32;
+        let list_h = visible * 34.0 + (visible - 1.0) * 5.0;
+        let section_h = 18.0 + 6.0 + list_h;
+
+        body.push(Box::new(
+            Column::new(children![
+                Text::new("Players")
+                    .size(11.5)
+                    .weight(Weight::Medium)
+                    .color(colors.fg_muted),
+                Rectangle::new().width(Parent).height(list_h).child(
+                    ScrollArea::new("media-players", Column::new(rows).width(Parent).gap(5.0))
+                        .width(Parent)
+                        .height(Parent),
+                ),
+            ])
+            .width(Parent)
+            .gap(6.0),
+        ));
+        extra_h += section_h + 10.0;
+    }
+
+    // 28 padding + 28 header + 1 divider + 76 now_playing + 2*10 gaps + extra_h
+    card_shell(
+        348.0,
+        154.0 + extra_h,
+        colors,
+        Column::new(body).width(Parent).gap(10.0),
+    )
+}
+
+fn local_art_path(url: &str) -> Option<&str> {
+    let path = url.strip_prefix("file://")?;
+    if path.starts_with('/') {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+fn format_duration(d: Duration) -> String {
+    let secs = d.as_secs();
+    format!("{}:{:02}", secs / 60, secs % 60)
 }

@@ -28,8 +28,8 @@ fn main() {
         .window_per_monitor(wallpaper::view)
         .window_per_monitor(bar::view)
         .window(notifications::view)
-        .window(popups::view)
-        .window(launcher::view)
+        .window_per_monitor(popups::view)
+        .window_per_monitor(launcher::view)
         .lock(lock::view)
         .run();
 }

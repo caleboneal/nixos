@@ -588,3 +588,117 @@ pub fn close(size: f32, color: Color) -> Canvas {
         ],
     )
 }
+
+/// Beamed eighth-note icon for media.
+pub fn music_note(size: f32, color: Color) -> Canvas {
+    let s = size / 24.0;
+    let stroke = (1.85 * s).max(1.2);
+
+    let stems = Path::new()
+        .move_to(9.6 * s, 17.6 * s)
+        .line_to(9.6 * s, 6.6 * s)
+        .line_to(19.4 * s, 4.6 * s)
+        .line_to(19.4 * s, 15.6 * s)
+        .stroke(stroke, color)
+        .cap(Cap::Round);
+
+    canvas(
+        size,
+        shapes![
+            stems,
+            Circle::new()
+                .center(7.2 * s, 17.8 * s)
+                .radius(2.5 * s)
+                .fill(color),
+            Circle::new()
+                .center(17.0 * s, 15.8 * s)
+                .radius(2.5 * s)
+                .fill(color),
+        ],
+    )
+}
+
+/// Filled play triangle.
+pub fn play(size: f32, color: Color) -> Canvas {
+    let s = size / 24.0;
+    let tri = Path::new()
+        .move_to(7.5 * s, 5.2 * s)
+        .line_to(19.2 * s, 12.0 * s)
+        .line_to(7.5 * s, 18.8 * s)
+        .close()
+        .fill(color);
+
+    canvas(size, shapes![tri])
+}
+
+/// Two rounded pause bars.
+pub fn pause(size: f32, color: Color) -> Canvas {
+    let s = size / 24.0;
+    let stroke = (3.1 * s).max(1.8);
+
+    canvas(
+        size,
+        shapes![
+            Line::new()
+                .from(8.4 * s, 6.2 * s)
+                .to(8.4 * s, 17.8 * s)
+                .stroke(stroke, color)
+                .cap(Cap::Round),
+            Line::new()
+                .from(15.6 * s, 6.2 * s)
+                .to(15.6 * s, 17.8 * s)
+                .stroke(stroke, color)
+                .cap(Cap::Round),
+        ],
+    )
+}
+
+/// Skip-previous icon.
+pub fn prev(size: f32, color: Color) -> Canvas {
+    let s = size / 24.0;
+    let stroke = (2.1 * s).max(1.3);
+
+    let tri = Path::new()
+        .move_to(18.5 * s, 6.0 * s)
+        .line_to(8.8 * s, 12.0 * s)
+        .line_to(18.5 * s, 18.0 * s)
+        .close()
+        .fill(color);
+
+    canvas(
+        size,
+        shapes![
+            Line::new()
+                .from(5.8 * s, 6.4 * s)
+                .to(5.8 * s, 17.6 * s)
+                .stroke(stroke, color)
+                .cap(Cap::Round),
+            tri,
+        ],
+    )
+}
+
+/// Skip-next icon.
+pub fn next(size: f32, color: Color) -> Canvas {
+    let s = size / 24.0;
+    let stroke = (2.1 * s).max(1.3);
+
+    let tri = Path::new()
+        .move_to(5.5 * s, 6.0 * s)
+        .line_to(15.2 * s, 12.0 * s)
+        .line_to(5.5 * s, 18.0 * s)
+        .close()
+        .fill(color);
+
+    canvas(
+        size,
+        shapes![
+            tri,
+            Line::new()
+                .from(18.2 * s, 6.4 * s)
+                .to(18.2 * s, 17.6 * s)
+                .stroke(stroke, color)
+                .cap(Cap::Round),
+        ],
+    )
+}

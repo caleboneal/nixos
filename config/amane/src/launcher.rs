@@ -2,13 +2,13 @@ use std::sync::LazyLock;
 
 use amane::{
     Animation, Apps, Center, Column, DesktopApp, Full, Image, Key, Keyboard, Layer, LayerWindow,
-    Padding, Parent, Pointer, Rectangle, Row, ScrollArea, Service, Shadow, Start, Text, TextInput,
-    Weight, Widget, Zone, children,
+    Monitor, Padding, Parent, Pointer, Rectangle, Row, ScrollArea, Service, Shadow, Start, Text,
+    TextInput, Weight, Widget, Zone, children,
 };
 
 use crate::anim::{self, Track};
 use crate::icons;
-use crate::popups::Popups;
+use crate::popups::{self, Popups};
 use crate::theme::{Palette, Theme};
 
 const WIDTH: f32 = 540.0;
@@ -21,6 +21,7 @@ static ROW_SELECTED: LazyLock<Track<usize, f32>> =
 
 pub struct Launcher {
     open: bool,
+    monitor: Option<String>,
     selected: usize,
     query: String,
     visibility: Animation,
@@ -30,6 +31,7 @@ impl Service for Launcher {
     fn new() -> Self {
         Self {
             open: false,
+            monitor: None,
             selected: 0,
             query: String::new(),
             visibility: Animation::new(0.0).duration(anim::OVERLAY),
@@ -40,10 +42,17 @@ impl Service for Launcher {
 }
 
 pub fn toggle(_: &[String]) -> String {
+    // Resolve focused monitor before acquiring Launcher::write() to avoid overlapping locks.
+    let target_monitor = popups::focused_monitor();
+
     let opened = {
         let mut launcher = Launcher::write();
         launcher.open = !launcher.open;
         if launcher.open {
+            if launcher.monitor != target_monitor {
+                launcher.visibility = Animation::new(0.0).duration(anim::OVERLAY);
+            }
+            launcher.monitor = target_monitor;
             launcher.selected = 0;
             launcher.query.clear();
             launcher.visibility.to(1.0);
@@ -73,17 +82,26 @@ pub fn close() {
     launcher.visibility.to(0.0);
 }
 
-pub fn view() -> LayerWindow {
-    let (open, query, raw_selected, progress) = {
+pub fn view(monitor: &Monitor) -> LayerWindow {
+    let (open, on_this_monitor, query, raw_selected, progress) = {
         let launcher = Launcher::read();
+        let on_this_monitor = launcher
+            .monitor
+            .as_deref()
+            .is_none_or(|name| name == monitor.name);
         (
-            launcher.open,
+            launcher.open && on_this_monitor,
+            on_this_monitor,
             launcher.query.clone(),
             launcher.selected,
-            launcher.visibility.value(),
+            if on_this_monitor {
+                launcher.visibility.value()
+            } else {
+                0.0
+            },
         )
     };
-    let visible = open || progress > 0.0;
+    let visible = on_this_monitor && (open || progress > 0.0);
     if !visible {
         return LayerWindow::new()
             .width(Full)
