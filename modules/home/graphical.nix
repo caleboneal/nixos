@@ -12,7 +12,6 @@ in
     wl-clipboard
     xwayland-satellite
     gtkwave
-    fuzzel
     adwaita-icon-theme
     papirus-icon-theme
     nerd-fonts.jetbrains-mono

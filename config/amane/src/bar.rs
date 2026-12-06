@@ -1,30 +1,38 @@
 use amane::{
-    Audio, Bluetooth, Button, Center, Color, End, Full, Layer, LayerWindow, Link, Margin, Monitor,
-    Network, Padding, Parent, Rectangle, Row, Scroll, Service, Start, Text, Vertical, Widget,
-    Workspace, Workspaces, Zone, children,
+    Audio, Battery, Bluetooth, Button, Center, End, Full, Layer, LayerWindow, Link, Margin,
+    Monitor, Network, Padding, Parent, Pointer, Rectangle, Row, Scroll, Service, Start, Text,
+    Vertical, Weight, Widget, Workspace, Workspaces, Zone, children,
 };
 
 use crate::clock::Clock;
-
-// Ayu Dark
-const BG: &str = "#00000000";
-const FG: Color = Color::rgb(0x0f, 0x07, 0x17);
-const ACCENT: &str = "#39bae6";
-const MUTED: &str = "#1b1f29";
-const URGENT: &str = "#d95757";
-const MAGENTA: &str = "#d2a6ff";
+use crate::icons;
+use crate::popups::{PopupKind, Popups};
+use crate::theme::{Palette, Theme};
 
 pub fn view(monitor: &Monitor) -> LayerWindow {
     let clock = Clock::read();
+    let theme = Theme::current();
+    let colors = theme.colors;
+    let battery = Battery::read();
+
+    let mut right_widgets: Vec<Box<dyn Widget>> = Vec::new();
+    if battery.present() {
+        right_widgets.push(Box::new(battery_icon(&battery, colors)));
+    }
+    right_widgets.push(Box::new(network_button(colors)));
+    right_widgets.push(Box::new(bluetooth_button(colors)));
+    right_widgets.push(Box::new(volume_button(colors)));
+    right_widgets.push(Box::new(theme_button(theme)));
+    right_widgets.push(Box::new(power_button(colors)));
 
     LayerWindow::new()
         .width(Full)
-        .height(24.0)
+        .height(32.0)
         .margin(Margin {
-            top: 5,
-            right: 5,
+            top: 6,
+            right: 8,
             bottom: 0,
-            left: 5,
+            left: 8,
         })
         .space(Zone::Reserve)
         .layer(Layer::Top)
@@ -33,25 +41,26 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
             Rectangle::new()
                 .width(Parent)
                 .height(Parent)
-                .fill(BG)
+                .fill(colors.bar_bg)
+                .border(1.0, colors.bar_border)
                 .padding(Padding {
                     top: 0.0,
-                    right: 10.0,
+                    right: 8.0,
                     bottom: 0.0,
                     left: 10.0,
                 })
                 .radius(12.0)
                 .child(Row::new(children![
-                    section(workspaces(monitor), Start),
-                    section(Text::new(&clock.time).size(14.0).color(FG), Center),
+                    section(workspaces(monitor, colors), Start),
                     section(
-                        Row::new(children![
-                            wifi_widget(),
-                            bluetooth_widget(),
-                            volume_widget(),
-                        ])
-                        .gap(14.0)
-                        .align(Center),
+                        Text::new(&clock.time)
+                            .size(13.5)
+                            .weight(Weight::Medium)
+                            .color(colors.bar_fg),
+                        Center,
+                    ),
+                    section(
+                        Row::new(right_widgets).gap(4.0).align(Center),
                         End,
                     ),
                 ])),
@@ -66,101 +75,143 @@ fn section(content: impl Widget + 'static, align: impl Into<amane::Align>) -> Re
         .child(content)
 }
 
-fn status_chip(
-    width: f32,
-    label: String,
-    on_click: impl Fn(Button) + Send + Sync + 'static,
+fn bar_icon_button(
+    active: bool,
+    colors: Palette,
+    icon: impl Widget + 'static,
+    on_click: impl Fn(Button) + 'static,
 ) -> Rectangle {
+    let fill = if active {
+        colors.bar_pill_active
+    } else {
+        amane::Color::TRANSPARENT
+    };
+
     Rectangle::new()
-        .width(width)
-        .height(Parent)
+        .width(30.0)
+        .height(24.0)
+        .radius(8.0)
+        .fill(fill)
         .align_child(Center, Center)
+        .cursor(Pointer)
         .on_click(on_click)
-        .child(Text::new(label).size(13.0).color(FG).elide())
+        .child(icon)
 }
 
-fn wifi_widget() -> Rectangle {
+fn battery_icon(battery: &Battery, colors: Palette) -> Rectangle {
+    let percent = battery.percent();
+    let charging = battery.charging();
+    let fill_color = if charging {
+        colors.success
+    } else if percent <= 20 {
+        colors.danger
+    } else if percent <= 40 {
+        colors.warning
+    } else {
+        colors.bar_fg
+    };
+
+    Rectangle::new()
+        .width(28.0)
+        .height(24.0)
+        .align_child(Center, Center)
+        .child(icons::battery(17.0, percent, charging, colors.bar_fg, fill_color))
+}
+
+fn network_button(colors: Palette) -> Rectangle {
     let network = Network::read();
-
-    let label = if !network.wifi_enabled() {
-        String::from("Wi‑Fi off")
-    } else if network.connecting() {
-        String::from("connecting…")
-    } else {
-        match network.link() {
-            Link::Offline => String::from("offline"),
-            Link::Wired => String::from("wired"),
-            Link::Wifi => {
-                let ssid = network.ssid();
-                let short = if ssid.chars().count() > 12 {
-                    format!("{}…", ssid.chars().take(11).collect::<String>())
-                } else {
-                    ssid.to_string()
-                };
-                format!("{short} {}%", network.strength())
-            }
-            Link::Other => String::from("net"),
-        }
-    };
-
     let enabled = network.wifi_enabled();
-    status_chip(130.0, label, move |_| Network::set_wifi(!enabled))
-}
+    let link = network.link();
+    let strength = network.strength();
+    let active = Popups::is_open(PopupKind::Network);
 
-fn bluetooth_widget() -> Rectangle {
-    let bluetooth = Bluetooth::read();
-
-    let label = if !bluetooth.available() {
-        String::from("BT —")
-    } else if !bluetooth.powered() {
-        String::from("BT off")
-    } else {
-        let connected: Vec<_> = bluetooth
-            .devices()
-            .into_iter()
-            .filter(|device| device.connected())
-            .collect();
-        match connected.as_slice() {
-            [] => String::from("BT"),
-            [device] => {
-                let name = device.name();
-                if name.chars().count() > 10 {
-                    format!("BT {}…", name.chars().take(9).collect::<String>())
-                } else {
-                    format!("BT {name}")
-                }
-            }
-            devices => format!("BT ×{}", devices.len()),
-        }
+    let icon = match link {
+        Link::Wired => icons::ethernet(16.0, colors.bar_fg),
+        Link::Wifi => icons::wifi(
+            16.0,
+            strength,
+            enabled,
+            true,
+            colors.bar_fg,
+            colors.bar_fg_muted,
+        ),
+        Link::Other => icons::ethernet(16.0, colors.accent),
+        Link::Offline => icons::wifi(
+            16.0,
+            0,
+            enabled,
+            false,
+            colors.bar_fg,
+            colors.bar_fg_muted,
+        ),
     };
 
-    let powered = bluetooth.powered();
-    let available = bluetooth.available();
-    status_chip(110.0, label, move |_| {
-        if available {
-            Bluetooth::set_powered(!powered);
-        }
+    bar_icon_button(active, colors, icon, move |button| match button {
+        Button::Right => Network::set_wifi(!enabled),
+        _ => Popups::toggle(PopupKind::Network),
     })
 }
 
-fn volume_widget() -> Rectangle {
-    let audio = Audio::read();
-    let volume = if audio.muted() {
-        String::from("muted")
-    } else {
-        format!("{}%", audio.volume())
-    };
+fn bluetooth_button(colors: Palette) -> Rectangle {
+    let bluetooth = Bluetooth::read();
+    let available = bluetooth.available();
+    let powered = bluetooth.powered();
+    let connected = bluetooth.devices().iter().any(|d| d.connected());
+    let active = Popups::is_open(PopupKind::Bluetooth);
 
-    Rectangle::new()
-        .width(56.0)
-        .height(Parent)
-        .align_child(Center, Center)
-        .on_click(toggle_mute)
-        .on_scroll(scroll_volume)
-        .child(Text::new(volume).size(13.0).color(FG).elide())
+    let icon = icons::bluetooth(
+        16.0,
+        available && powered,
+        connected,
+        colors.bar_fg,
+        colors.bar_fg_muted,
+        colors.accent,
+    );
+
+    bar_icon_button(active, colors, icon, move |button| match button {
+        Button::Right if available => Bluetooth::set_powered(!powered),
+        _ => Popups::toggle(PopupKind::Bluetooth),
+    })
 }
 
-fn workspaces(monitor: &Monitor) -> Row {
+fn volume_button(colors: Palette) -> Rectangle {
+    let audio = Audio::read();
+    let level = audio.volume();
+    let muted = audio.muted();
+    let active = Popups::is_open(PopupKind::Audio);
+
+    let icon = icons::volume(16.0, level, muted, colors.bar_fg, colors.bar_fg_muted);
+
+    bar_icon_button(active, colors, icon, move |button| match button {
+        Button::Right | Button::Middle => Audio::toggle_mute(),
+        Button::Left => Popups::toggle(PopupKind::Audio),
+    })
+    .on_scroll(scroll_volume)
+}
+
+fn theme_button(theme: &'static Theme) -> Rectangle {
+    let colors = theme.colors;
+    let active = Popups::is_open(PopupKind::Theme);
+    let icon = icons::theme(15.5, theme.appearance, colors.bar_fg);
+
+    bar_icon_button(active, colors, icon, |button| match button {
+        Button::Right => {
+            Theme::next();
+        }
+        _ => Popups::toggle(PopupKind::Theme),
+    })
+}
+
+fn power_button(colors: Palette) -> Rectangle {
+    let active = Popups::is_open(PopupKind::Power);
+    let icon = icons::power(15.5, colors.bar_fg);
+
+    bar_icon_button(active, colors, icon, |_| {
+        Popups::toggle(PopupKind::Power);
+    })
+}
+
+fn workspaces(monitor: &Monitor, colors: Palette) -> Row {
     let workspaces = Workspaces::read();
     let mut buttons: Vec<Box<dyn Widget>> = Vec::new();
 
@@ -168,34 +219,38 @@ fn workspaces(monitor: &Monitor) -> Row {
         if workspace.output() != Some(monitor.name.as_str()) {
             continue;
         }
-        buttons.push(Box::new(workspace_button(workspace)));
+        buttons.push(Box::new(workspace_button(workspace, colors)));
     }
 
     Row::new(buttons).gap(6.0).height(Parent).align(Center)
 }
 
-fn workspace_button(workspace: &Workspace) -> Rectangle {
-    let fill = if workspace.focused() {
-        MAGENTA
+fn workspace_button(workspace: &Workspace, colors: Palette) -> Rectangle {
+    let focused = workspace.focused();
+    let fill = if focused {
+        colors.workspace_active
     } else if workspace.urgent() {
-        URGENT
+        colors.workspace_urgent
     } else {
-        MUTED
+        colors.workspace_inactive
     };
 
+    let pill_width = if focused { 24.0 } else { 8.0 };
     let id = workspace.id();
 
     Rectangle::new()
-        .width(28.0)
-        .height(4.0)
-        .radius(Full)
-        .fill(fill)
+        .width(pill_width)
+        .height(20.0)
         .align_child(Center, Center)
+        .cursor(Pointer)
         .on_click(move |_| Workspaces::focus(id))
-}
-
-fn toggle_mute(_: Button) {
-    Audio::toggle_mute();
+        .child(
+            Rectangle::new()
+                .width(pill_width)
+                .height(6.0)
+                .radius(Full)
+                .fill(fill),
+        )
 }
 
 fn scroll_volume(scroll: Scroll) {

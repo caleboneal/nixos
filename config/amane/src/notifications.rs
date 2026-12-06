@@ -1,18 +1,13 @@
 use std::time::{Duration, SystemTime};
 
 use amane::{
-    Center, Color, Column, Horizontal, Image, Layer, LayerWindow, Margin, Notification,
-    Notifications, Padding, Parent, Rectangle, Row, Service, Start, Text, Urgency, Vertical, Widget,
-    children,
+    Center, Column, Horizontal, Image, Layer, LayerWindow, Margin, Notification, Notifications,
+    Parent, Pointer, Rectangle, Row, Service, Shadow, Start, Text, Urgency, Vertical, Weight,
+    Widget, children,
 };
 
-// Ayu Dark
-const BG: &str = "#0d1017";
-const FG: Color = Color::rgb(0xbf, 0xbd, 0xb6);
-const MUTED_FG: Color = Color::rgb(0x8a, 0x91, 0x99);
-const SURFACE: &str = "#151a23";
-const CRITICAL: &str = "#d95757";
-const ACCENT: &str = "#39bae6";
+use crate::icons;
+use crate::theme::{Palette, Theme};
 
 const POPUP_SECS: u64 = 6;
 const CARD_HEIGHT: f32 = 96.0;
@@ -38,6 +33,7 @@ impl Service for Tick {
 pub fn view() -> LayerWindow {
     let _tick = Tick::read();
     let notifications = Notifications::read();
+    let colors = Theme::current().colors;
     let now = SystemTime::now();
 
     let mut cards: Vec<Box<dyn Widget>> = Vec::new();
@@ -48,7 +44,7 @@ pub fn view() -> LayerWindow {
         if age > Duration::from_secs(POPUP_SECS) {
             continue;
         }
-        cards.push(Box::new(card(notification)));
+        cards.push(Box::new(card(notification, colors)));
     }
 
     let count = cards.len();
@@ -62,7 +58,7 @@ pub fn view() -> LayerWindow {
         .width(380.0)
         .height(height)
         .margin(Margin {
-            top: 50,
+            top: 48,
             right: 10,
             bottom: 0,
             left: 0,
@@ -74,10 +70,10 @@ pub fn view() -> LayerWindow {
         .child(Column::new(cards).gap(CARD_GAP).width(Parent))
 }
 
-fn card(notification: &Notification) -> Rectangle {
+fn card(notification: &Notification, colors: Palette) -> Rectangle {
     let border = match notification.urgency() {
-        Urgency::Critical => CRITICAL,
-        _ => ACCENT,
+        Urgency::Critical => colors.danger,
+        _ => colors.border_focus,
     };
 
     let id = notification.id();
@@ -94,10 +90,11 @@ fn card(notification: &Notification) -> Rectangle {
                 .width(88.0)
                 .height(26.0)
                 .radius(6.0)
-                .fill(SURFACE)
+                .fill(colors.surface)
                 .align_child(Center, Center)
+                .cursor(Pointer)
                 .on_click(move |_| Notifications::invoke(id, &key))
-                .child(Text::new(label).size(12.0).color(FG)),
+                .child(Text::new(label).size(12.0).color(colors.fg)),
         ));
     }
 
@@ -108,31 +105,42 @@ fn card(notification: &Notification) -> Rectangle {
             .align_child(Start, Center)
             .child(
                 Text::new(if app.is_empty() {
-                    String::from("notification")
+                    String::from("Notification")
                 } else {
                     app
                 })
                 .size(11.0)
-                .color(MUTED_FG)
+                .color(colors.fg_muted)
                 .elide(),
             ),
         Rectangle::new()
-            .width(28.0)
+            .width(24.0)
             .height(Parent)
+            .radius(6.0)
             .align_child(Center, Center)
+            .cursor(Pointer)
             .on_click(move |_| Notifications::dismiss(id))
-            .child(Text::new("✕").size(12.0).color(MUTED_FG)),
+            .child(icons::close(12.0, colors.fg_muted)),
     ])
     .height(18.0);
 
     let mut content: Vec<Box<dyn Widget>> = Vec::new();
     content.push(Box::new(header));
     content.push(Box::new(
-        Text::new(summary).size(14.0).color(FG).elide(),
+        Text::new(summary)
+            .size(13.5)
+            .weight(Weight::Medium)
+            .color(colors.fg)
+            .elide(),
     ));
     if !body.is_empty() {
         content.push(Box::new(
-            Text::new(body).size(12.0).color(MUTED_FG).wrap().max_lines(2).elide(),
+            Text::new(body)
+                .size(12.0)
+                .color(colors.fg_muted)
+                .wrap()
+                .max_lines(2)
+                .elide(),
         ));
     }
     if !actions.is_empty() {
@@ -159,14 +167,15 @@ fn card(notification: &Notification) -> Rectangle {
         .width(Parent)
         .height(CARD_HEIGHT)
         .radius(12.0)
-        .fill(BG)
-        .border(2.0, border)
-        .padding(Padding {
-            top: 10.0,
-            right: 10.0,
-            bottom: 10.0,
-            left: 10.0,
-        })
+        .fill(colors.bg)
+        .border(1.5, border)
+        .shadow(
+            Shadow::drop(colors.shadow)
+                .blur(18.0)
+                .offset(0.0, 6.0),
+        )
+        .padding(10.0)
+        .cursor(Pointer)
         .on_click(move |_| Notifications::click(id))
         .child(body_row)
 }

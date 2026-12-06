@@ -1,11 +1,10 @@
 use amane::{Full, Image, Layer, LayerWindow, Monitor, Parent, Rectangle, Zone};
 
-fn wallpaper_path() -> String {
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/caleb".into());
-    format!("{home}/.local/share/wallpapers/spiderverse.jpg")
-}
+use crate::theme::Theme;
 
 pub fn view(_monitor: &Monitor) -> LayerWindow {
+    let theme = Theme::current();
+
     LayerWindow::new()
         .width(Full)
         .height(Full)
@@ -16,6 +15,6 @@ pub fn view(_monitor: &Monitor) -> LayerWindow {
             Rectangle::new()
                 .width(Parent)
                 .height(Parent)
-                .fill(Image::cover(wallpaper_path())),
+                .fill(Image::cover(theme.wallpaper_path())),
         )
 }

@@ -57,7 +57,7 @@ spawn-at-startup "sh" "-c" "sleep 1 && amane ipc call lock"
 binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+T hotkey-overlay-title="Open a terminal" { spawn "ghostty"; }
-    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "fuzzel"; }
+    Mod+Space hotkey-overlay-title="Open the launcher" { spawn "amane" "ipc" "call" "toggle-launcher"; }
     Mod+E hotkey-overlay-title="Open the file manager" { spawn "nautilus"; }
     Mod+S hotkey-overlay-title="Open Zen Browser" { spawn "zen-beta"; }
     Mod+L hotkey-overlay-title="Lock the screen" { spawn "amane" "ipc" "call" "lock"; }
