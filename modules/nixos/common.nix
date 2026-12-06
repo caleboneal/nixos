@@ -4,6 +4,8 @@
   # Enable flakes + new nix command
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  boot.loader.systemd-boot.configurationLimit = 10;
+
   # Automatic garbage collection so the store doesn't grow forever
   nix.gc = {
     automatic = true;
