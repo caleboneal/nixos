@@ -1,9 +1,12 @@
+use std::sync::LazyLock;
+
 use amane::{
-    Apps, Center, Column, DesktopApp, Full, Image, Key, Keyboard, Layer, LayerWindow, Padding,
-    Parent, Pointer, Rectangle, Row, ScrollArea, Service, Shadow, Start, Text, TextInput, Weight,
-    Widget, Zone, children,
+    Animation, Apps, Center, Column, DesktopApp, Full, Image, Key, Keyboard, Layer, LayerWindow,
+    Padding, Parent, Pointer, Rectangle, Row, ScrollArea, Service, Shadow, Start, Text, TextInput,
+    Weight, Widget, Zone, children,
 };
 
+use crate::anim::{self, Track};
 use crate::icons;
 use crate::popups::Popups;
 use crate::theme::{Palette, Theme};
@@ -13,10 +16,14 @@ const ROW_HEIGHT: f32 = 46.0;
 const ROW_GAP: f32 = 4.0;
 const MAX_VISIBLE: usize = 8;
 
+static ROW_SELECTED: LazyLock<Track<usize, f32>> =
+    LazyLock::new(|| Track::new(anim::SELECTION));
+
 pub struct Launcher {
     open: bool,
     selected: usize,
     query: String,
+    visibility: Animation,
 }
 
 impl Service for Launcher {
@@ -25,6 +32,7 @@ impl Service for Launcher {
             open: false,
             selected: 0,
             query: String::new(),
+            visibility: Animation::new(0.0).duration(anim::OVERLAY),
         }
     }
 
@@ -35,14 +43,19 @@ pub fn toggle(_: &[String]) -> String {
     let opened = {
         let mut launcher = Launcher::write();
         launcher.open = !launcher.open;
-        launcher.selected = 0;
-        launcher.query.clear();
+        if launcher.open {
+            launcher.selected = 0;
+            launcher.query.clear();
+            launcher.visibility.to(1.0);
+        } else {
+            launcher.visibility.to(0.0);
+        }
         launcher.open
     };
 
-    TextInput::set_text("launcher-search", "");
-
     if opened {
+        ROW_SELECTED.clear();
+        TextInput::set_text("launcher-search", "");
         Popups::close();
         String::from("opened")
     } else {
@@ -51,25 +64,38 @@ pub fn toggle(_: &[String]) -> String {
 }
 
 pub fn close() {
-    let was_open = {
-        let mut launcher = Launcher::write();
-        let prev = launcher.open;
-        launcher.open = false;
-        launcher.selected = 0;
-        launcher.query.clear();
-        prev
-    };
-
-    if was_open {
-        TextInput::set_text("launcher-search", "");
+    if !Launcher::read().open {
+        return;
     }
+
+    let mut launcher = Launcher::write();
+    launcher.open = false;
+    launcher.visibility.to(0.0);
 }
 
 pub fn view() -> LayerWindow {
-    let (open, query, raw_selected) = {
+    let (open, query, raw_selected, progress) = {
         let launcher = Launcher::read();
-        (launcher.open, launcher.query.clone(), launcher.selected)
+        (
+            launcher.open,
+            launcher.query.clone(),
+            launcher.selected,
+            launcher.visibility.value(),
+        )
     };
+    let visible = open || progress > 0.0;
+    if !visible {
+        return LayerWindow::new()
+            .width(Full)
+            .height(Full)
+            .layer(Layer::Overlay)
+            .space(Zone::Ignore)
+            .keyboard(Keyboard::None)
+            .visible(false)
+            .click_through()
+            .child(Rectangle::new().width(Parent).height(Parent));
+    }
+
     let apps = Apps::read();
     let theme = Theme::current();
     let colors = theme.colors;
@@ -89,19 +115,23 @@ pub fn view() -> LayerWindow {
     body.push(Box::new(search_field(filtered.len(), colors)));
     body.push(Box::new(results(&apps, &filtered, selected, list_height, colors)));
 
-    LayerWindow::new()
+    let window = LayerWindow::new()
         .width(Full)
         .height(Full)
         .layer(Layer::Overlay)
         .space(Zone::Ignore)
-        .keyboard(Keyboard::Exclusive)
-        .visible(open)
+        .keyboard(if open {
+            Keyboard::Exclusive
+        } else {
+            Keyboard::None
+        })
+        .visible(true)
         .on_key(on_key)
         .child(
             Rectangle::new()
                 .width(Parent)
                 .height(Parent)
-                .fill(colors.scrim)
+                .fill(anim::scale_alpha(colors.scrim, progress))
                 .align_child(Center, Center)
                 .on_click(|_| close())
                 .child(
@@ -117,10 +147,19 @@ pub fn view() -> LayerWindow {
                                 .offset(0.0, 12.0),
                         )
                         .padding(14.0)
+                        .opacity(progress)
+                        .translate(0.0, (1.0 - progress) * 8.0)
+                        .scale(0.98 + 0.02 * progress)
                         .on_click(|_| {})
                         .child(Column::new(body).gap(10.0).width(Parent)),
                 ),
-        )
+        );
+
+    if open {
+        window
+    } else {
+        window.click_through()
+    }
 }
 
 fn search_field(match_count: usize, colors: Palette) -> Rectangle {
@@ -182,9 +221,11 @@ fn results(
             .child(Text::new(label).size(14.0).color(colors.fg_muted));
     }
 
+    ROW_SELECTED.retain(|&idx| idx < filtered.len());
+
     let mut rows: Vec<Box<dyn Widget>> = Vec::new();
     for (index, app) in filtered.iter().enumerate() {
-        rows.push(Box::new(app_row(app, index == selected, colors)));
+        rows.push(Box::new(app_row(index, app, index == selected, colors)));
     }
 
     Rectangle::new().width(Parent).height(list_height).child(
@@ -194,23 +235,16 @@ fn results(
     )
 }
 
-fn app_row(app: &DesktopApp, selected: bool, colors: Palette) -> Rectangle {
+fn app_row(index: usize, app: &DesktopApp, selected: bool, colors: Palette) -> Rectangle {
     let launched = app.clone();
-    let fill = if selected {
-        colors.surface_active
-    } else {
-        amane::Color::TRANSPARENT
-    };
+    let select_t = ROW_SELECTED.step(index, if selected { 1.0 } else { 0.0 });
+    let fill = anim::scale_alpha(colors.surface_active, select_t);
 
     let indicator = Rectangle::new()
         .width(3.0)
-        .height(22.0)
+        .height(12.0 + 10.0 * select_t)
         .radius(Full)
-        .fill(if selected {
-            colors.accent
-        } else {
-            amane::Color::TRANSPARENT
-        });
+        .fill(anim::scale_alpha(colors.accent, select_t));
 
     let icon = Rectangle::new().width(28.0).height(28.0).radius(7.0);
     let icon = match app.icon_path() {

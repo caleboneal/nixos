@@ -1,18 +1,25 @@
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 use amane::{
-    AccessPoint, Audio, Bluetooth, BluetoothDevice, Center, Color, Column, End, Full, Image, Key,
-    Keyboard, Layer, LayerWindow, Link, Lock, Network, Padding, Parent, Point, Pointer, Rectangle,
-    Row, ScrollArea, Service, Shadow, Stack, Start, Text, TextInput, Weight, Widget, Zone,
+    AccessPoint, Animation, Audio, Blend, Bluetooth, BluetoothDevice, Center, Color, Column, End,
+    Full, Image, Key, Keyboard, Layer, LayerWindow, Link, Network, Padding, Parent, Point, Pointer,
+    Rectangle, Row, ScrollArea, Service, Shadow, Stack, Start, Text, TextInput, Weight, Widget, Zone,
     children,
 };
 
+use crate::anim::{self, Track};
 use crate::audio_devices::{AudioDevice, AudioDevices};
 use crate::icons;
 use crate::launcher;
+use crate::lock;
 use crate::theme::{Palette, Theme};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+static TOGGLE_ANIM: LazyLock<Track<&'static str, f32>> =
+    LazyLock::new(|| Track::new(anim::CONTROL));
+static THEME_ROW_ANIM: LazyLock<Track<usize, f32>> = LazyLock::new(|| Track::new(anim::CONTROL));
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PopupKind {
     Network,
     Bluetooth,
@@ -21,15 +28,21 @@ pub enum PopupKind {
     Power,
 }
 
-#[derive(Default)]
 pub struct Popups {
     active: Option<PopupKind>,
+    last_active: Option<PopupKind>,
     wifi_prompt_ssid: Option<String>,
+    visibility: Animation,
 }
 
 impl Service for Popups {
     fn new() -> Self {
-        Self::default()
+        Self {
+            active: None,
+            last_active: None,
+            wifi_prompt_ssid: None,
+            visibility: Animation::new(0.0).duration(anim::OVERLAY),
+        }
     }
 
     fn listen() {}
@@ -46,10 +59,13 @@ impl Popups {
             if popups.active == Some(kind) {
                 popups.active = None;
                 popups.wifi_prompt_ssid = None;
+                popups.visibility.to(0.0);
                 false
             } else {
                 popups.active = Some(kind);
+                popups.last_active = Some(kind);
                 popups.wifi_prompt_ssid = None;
+                popups.visibility.to(1.0);
                 true
             }
         };
@@ -69,10 +85,15 @@ impl Popups {
     }
 
     pub fn close() {
+        if Self::read().active.is_none() {
+            return;
+        }
+
         let was_bluetooth = {
             let mut popups = Self::write();
             let prev = popups.active.take();
             popups.wifi_prompt_ssid = None;
+            popups.visibility.to(0.0);
             prev == Some(PopupKind::Bluetooth)
         };
 
@@ -108,29 +129,46 @@ pub fn toggle_theme_ipc(_: &[String]) -> String {
 }
 
 pub fn view() -> LayerWindow {
-    let (active, wifi_prompt) = {
+    let (active, last_active, wifi_prompt, progress) = {
         let state = Popups::read();
-        (state.active, state.wifi_prompt_ssid.clone())
+        (
+            state.active,
+            state.last_active,
+            state.wifi_prompt_ssid.clone(),
+            state.visibility.value(),
+        )
     };
+    let open = active.is_some();
+    let visible = open || progress > 0.0;
     let theme = Theme::current();
     let colors = theme.colors;
 
-    let card: Rectangle = match active {
-        Some(PopupKind::Power) => power_popup(colors),
-        Some(PopupKind::Theme) => theme_popup(theme),
-        Some(PopupKind::Network) => network_popup(colors, wifi_prompt),
-        Some(PopupKind::Bluetooth) => bluetooth_popup(colors),
-        Some(PopupKind::Audio) => audio_popup(colors),
-        None => Rectangle::new().width(1.0).height(1.0),
+    let card: Rectangle = if visible {
+        match active.or(last_active) {
+            Some(PopupKind::Power) => power_popup(colors),
+            Some(PopupKind::Theme) => theme_popup(theme),
+            Some(PopupKind::Network) => network_popup(colors, wifi_prompt),
+            Some(PopupKind::Bluetooth) => bluetooth_popup(colors),
+            Some(PopupKind::Audio) => audio_popup(colors),
+            None => Rectangle::new().width(1.0).height(1.0),
+        }
+        .opacity(progress)
+        .translate(0.0, (1.0 - progress) * -8.0)
+    } else {
+        Rectangle::new().width(1.0).height(1.0)
     };
 
-    LayerWindow::new()
+    let window = LayerWindow::new()
         .width(Full)
         .height(Full)
         .layer(Layer::Overlay)
         .space(Zone::Respect)
-        .keyboard(Keyboard::Exclusive)
-        .visible(active.is_some())
+        .keyboard(if open {
+            Keyboard::Exclusive
+        } else {
+            Keyboard::None
+        })
+        .visible(visible)
         .on_key(|key| {
             if key == Key::Escape {
                 if Popups::has_wifi_prompt() {
@@ -153,7 +191,13 @@ pub fn view() -> LayerWindow {
                 .align_child(End, Start)
                 .on_click(|_| Popups::close())
                 .child(card),
-        )
+        );
+
+    if open {
+        window
+    } else {
+        window.click_through()
+    }
 }
 
 fn card_shell(width: f32, height: f32, colors: Palette, content: impl Widget + 'static) -> Rectangle {
@@ -196,16 +240,14 @@ fn header_row(title: &str, colors: Palette, trailing: Vec<Box<dyn Widget>>) -> R
 }
 
 fn toggle_switch(
+    id: &'static str,
     on: bool,
     colors: Palette,
     on_click: impl Fn() + 'static,
 ) -> Rectangle {
-    let track = if on {
-        colors.accent
-    } else {
-        colors.surface_active
-    };
-    let knob_x = if on { 20.0 } else { 3.0 };
+    let t = TOGGLE_ANIM.step(id, if on { 1.0 } else { 0.0 });
+    let track = Color::blend(colors.surface_active, colors.accent, t);
+    let knob_x = 3.0 + 17.0 * t;
 
     Rectangle::new()
         .width(40.0)
@@ -286,7 +328,7 @@ fn power_popup(colors: Palette) -> Rectangle {
             colors,
             || {
                 Popups::close();
-                Lock::start();
+                lock::start();
             },
         ),
         power_action(
@@ -436,16 +478,9 @@ fn theme_popup(active: &'static Theme) -> Rectangle {
 }
 
 fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette) -> Rectangle {
-    let fill = if selected {
-        colors.surface_active
-    } else {
-        colors.surface
-    };
-    let border = if selected {
-        colors.accent
-    } else {
-        Color::TRANSPARENT
-    };
+    let t = THEME_ROW_ANIM.step(index, if selected { 1.0 } else { 0.0 });
+    let fill = Color::blend(colors.surface, colors.surface_active, t);
+    let border = anim::scale_alpha(colors.accent, t);
 
     let thumb = Rectangle::new()
         .width(58.0)
@@ -481,12 +516,13 @@ fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette
     .width(Parent)
     .gap(4.0);
 
-    let trailing: Rectangle = if selected {
+    let trailing: Rectangle = if t > 0.0 {
         Rectangle::new()
             .width(22.0)
             .height(22.0)
             .radius(Full)
             .fill(colors.accent)
+            .opacity(t)
             .align_child(Center, Center)
             .child(icons::check(13.0, colors.on_accent))
     } else {
@@ -544,7 +580,7 @@ fn network_popup(colors: Palette, wifi_prompt: Option<String>) -> Rectangle {
         colors.surface,
         || Network::scan(),
     );
-    let wifi_switch = toggle_switch(wifi_enabled, colors, move || {
+    let wifi_switch = toggle_switch("wifi-toggle", wifi_enabled, colors, move || {
         Network::set_wifi(!wifi_enabled);
     });
 
@@ -918,15 +954,12 @@ fn bluetooth_popup(colors: Palette) -> Rectangle {
 
     let mut header_trailing: Vec<Box<dyn Widget>> = Vec::new();
     if available && powered {
+        let scan_t = TOGGLE_ANIM.step("bt-scan", if scanning { 1.0 } else { 0.0 });
         header_trailing.push(Box::new(pill_button(
             if scanning { "Scanning…" } else { "Scan" },
-            if scanning {
-                colors.accent
-            } else {
-                colors.surface
-            },
-            if scanning { colors.on_accent } else { colors.fg },
-            if scanning { 76.0 } else { 52.0 },
+            Color::blend(colors.surface, colors.accent, scan_t),
+            Color::blend(colors.fg, colors.on_accent, scan_t),
+            52.0 + 24.0 * scan_t,
             move || {
                 if scanning {
                     Bluetooth::stop_scan();
@@ -937,7 +970,7 @@ fn bluetooth_popup(colors: Palette) -> Rectangle {
         )));
     }
     if available {
-        header_trailing.push(Box::new(toggle_switch(powered, colors, move || {
+        header_trailing.push(Box::new(toggle_switch("bt-toggle", powered, colors, move || {
             Bluetooth::set_powered(!powered);
         })));
     }

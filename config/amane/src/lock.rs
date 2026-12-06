@@ -1,17 +1,41 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex};
+
 use amane::{
-    Center, Color, Column, Image, LayerWindow, Lock, Monitor, Padding, Parent, Pointer, Rectangle,
-    Row, Service, Shadow, Start, Text, TextInput, Weight, Widget, children,
+    Animation, Blend, Center, Color, Column, Image, LayerWindow, Lock, Monitor, Padding, Parent,
+    Pointer, Rectangle, Row, Service, Shadow, Start, Text, TextInput, Weight, Widget, children,
 };
 
+use crate::anim::{self, Track};
 use crate::clock::Clock;
 use crate::icons;
 use crate::theme::{Palette, Theme};
+
+static PENDING_REVEAL: AtomicBool = AtomicBool::new(false);
+static CARD_REVEAL: LazyLock<Mutex<Animation>> =
+    LazyLock::new(|| Mutex::new(Animation::new(1.0).duration(anim::OVERLAY)));
+static FAILED_FEEDBACK: LazyLock<Track<&'static str, f32>> =
+    LazyLock::new(|| Track::new(anim::CONTROL));
+
+pub fn start() {
+    PENDING_REVEAL.store(true, Ordering::Relaxed);
+    Lock::start();
+}
 
 pub fn view(_: &Monitor) -> LayerWindow {
     let lock = Lock::read();
     let clock = Clock::read();
     let theme = Theme::current();
     let colors = theme.colors;
+
+    let reveal = {
+        let mut anim = CARD_REVEAL.lock().unwrap_or_else(|e| e.into_inner());
+        if PENDING_REVEAL.swap(false, Ordering::Relaxed) {
+            *anim = Animation::new(0.0).duration(anim::OVERLAY);
+            anim.to(1.0);
+        }
+        anim.value()
+    };
 
     let status = if lock.checking() {
         "Unlocking…"
@@ -21,17 +45,9 @@ pub fn view(_: &Monitor) -> LayerWindow {
         "Enter password to unlock"
     };
 
-    let status_color = if lock.failed() {
-        colors.danger
-    } else {
-        colors.fg_muted
-    };
-
-    let border_color = if lock.failed() {
-        colors.danger
-    } else {
-        colors.border_focus
-    };
+    let error_t = FAILED_FEEDBACK.step("failed", if lock.failed() { 1.0 } else { 0.0 });
+    let status_color = Color::blend(colors.fg_muted, colors.danger, error_t);
+    let border_color = Color::blend(colors.border_focus, colors.danger, error_t);
 
     LayerWindow::new().width(1.0).height(1.0).child(
         Rectangle::new()
@@ -61,6 +77,8 @@ pub fn view(_: &Monitor) -> LayerWindow {
                                     .offset(0.0, 14.0),
                             )
                             .padding(28.0)
+                            .opacity(reveal)
+                            .translate(0.0, (1.0 - reveal) * 8.0)
                             .align_child(Center, Center)
                             .child(
                                 Column::new(children![

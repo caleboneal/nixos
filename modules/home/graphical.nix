@@ -19,6 +19,7 @@ in
     amaneShell
     blender
     zed-editor
+    kicad
   ];
 
   gtk = {

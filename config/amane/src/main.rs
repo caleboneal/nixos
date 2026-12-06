@@ -1,3 +1,4 @@
+mod anim;
 mod audio_devices;
 mod bar;
 mod clock;
@@ -9,7 +10,7 @@ mod popups;
 mod theme;
 mod wallpaper;
 
-use amane::{App, Lock};
+use amane::App;
 
 fn main() {
     App::new()
@@ -17,7 +18,7 @@ fn main() {
         .ipc("lock", |_| {
             popups::Popups::close();
             launcher::close();
-            Lock::start();
+            lock::start();
             String::from("locked")
         })
         .ipc("toggle-launcher", launcher::toggle)

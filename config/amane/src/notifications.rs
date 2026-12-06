@@ -1,3 +1,4 @@
+use std::sync::LazyLock;
 use std::time::{Duration, SystemTime};
 
 use amane::{
@@ -6,12 +7,15 @@ use amane::{
     Widget, children,
 };
 
+use crate::anim::{self, Track};
 use crate::icons;
 use crate::theme::{Palette, Theme};
 
 const POPUP_SECS: u64 = 6;
 const CARD_HEIGHT: f32 = 96.0;
 const CARD_GAP: f32 = 8.0;
+
+static CARD_ANIM: LazyLock<Track<u32, f32>> = LazyLock::new(|| Track::new(anim::OVERLAY));
 
 /// Keeps notification popups redrawing so timed-out cards disappear.
 struct Tick;
@@ -35,16 +39,29 @@ pub fn view() -> LayerWindow {
     let notifications = Notifications::read();
     let colors = Theme::current().colors;
     let now = SystemTime::now();
+    let list = notifications.list();
+
+    CARD_ANIM.retain(|id| list.iter().any(|n| n.id() == *id));
 
     let mut cards: Vec<Box<dyn Widget>> = Vec::new();
-    for notification in notifications.list() {
+    for notification in list {
+        let id = notification.id();
         let age = now
             .duration_since(notification.received())
             .unwrap_or(Duration::ZERO);
-        if age > Duration::from_secs(POPUP_SECS) {
-            continue;
-        }
-        cards.push(Box::new(card(notification, colors)));
+        let expired = age >= Duration::from_secs(POPUP_SECS);
+        let progress = if expired {
+            match CARD_ANIM.step_if_present(&id, 0.0) {
+                Some(v) if v > 0.0 => v,
+                _ => {
+                    CARD_ANIM.remove(&id);
+                    continue;
+                }
+            }
+        } else {
+            CARD_ANIM.enter(id, 0.0, 1.0)
+        };
+        cards.push(Box::new(card(notification, colors, progress)));
     }
 
     let count = cards.len();
@@ -70,7 +87,7 @@ pub fn view() -> LayerWindow {
         .child(Column::new(cards).gap(CARD_GAP).width(Parent))
 }
 
-fn card(notification: &Notification, colors: Palette) -> Rectangle {
+fn card(notification: &Notification, colors: Palette, progress: f32) -> Rectangle {
     let border = match notification.urgency() {
         Urgency::Critical => colors.danger,
         _ => colors.border_focus,
@@ -175,6 +192,8 @@ fn card(notification: &Notification, colors: Palette) -> Rectangle {
                 .offset(0.0, 6.0),
         )
         .padding(10.0)
+        .opacity(progress)
+        .translate((1.0 - progress) * 24.0, 0.0)
         .cursor(Pointer)
         .on_click(move |_| Notifications::click(id))
         .child(body_row)

@@ -1,13 +1,23 @@
+use std::sync::LazyLock;
+
 use amane::{
-    Audio, Battery, Bluetooth, Button, Center, End, Full, Layer, LayerWindow, Link, Margin,
+    Audio, Battery, Bluetooth, Button, Center, Color, End, Full, Layer, LayerWindow, Link, Margin,
     Monitor, Network, Padding, Parent, Pointer, Rectangle, Row, Scroll, Service, Start, Text,
     Vertical, Weight, Widget, Workspace, Workspaces, Zone, children,
 };
 
+use crate::anim::{self, Track};
 use crate::clock::Clock;
 use crate::icons;
 use crate::popups::{PopupKind, Popups};
 use crate::theme::{Palette, Theme};
+
+static WORKSPACE_WIDTH: LazyLock<Track<i64, f32>> =
+    LazyLock::new(|| Track::new(anim::WORKSPACE_SWITCH));
+static WORKSPACE_COLOR: LazyLock<Track<i64, Color>> =
+    LazyLock::new(|| Track::new(anim::WORKSPACE_SWITCH));
+static BAR_PILL_ACTIVE: LazyLock<Track<PopupKind, f32>> =
+    LazyLock::new(|| Track::new(anim::OVERLAY));
 
 pub fn view(monitor: &Monitor) -> LayerWindow {
     let clock = Clock::read();
@@ -76,16 +86,14 @@ fn section(content: impl Widget + 'static, align: impl Into<amane::Align>) -> Re
 }
 
 fn bar_icon_button(
+    kind: PopupKind,
     active: bool,
     colors: Palette,
     icon: impl Widget + 'static,
     on_click: impl Fn(Button) + 'static,
 ) -> Rectangle {
-    let fill = if active {
-        colors.bar_pill_active
-    } else {
-        amane::Color::TRANSPARENT
-    };
+    let amount = BAR_PILL_ACTIVE.step(kind, if active { 1.0 } else { 0.0 });
+    let fill = anim::scale_alpha(colors.bar_pill_active, amount);
 
     Rectangle::new()
         .width(30.0)
@@ -146,7 +154,7 @@ fn network_button(colors: Palette) -> Rectangle {
         ),
     };
 
-    bar_icon_button(active, colors, icon, move |button| match button {
+    bar_icon_button(PopupKind::Network, active, colors, icon, move |button| match button {
         Button::Right => Network::set_wifi(!enabled),
         _ => Popups::toggle(PopupKind::Network),
     })
@@ -168,7 +176,7 @@ fn bluetooth_button(colors: Palette) -> Rectangle {
         colors.accent,
     );
 
-    bar_icon_button(active, colors, icon, move |button| match button {
+    bar_icon_button(PopupKind::Bluetooth, active, colors, icon, move |button| match button {
         Button::Right if available => Bluetooth::set_powered(!powered),
         _ => Popups::toggle(PopupKind::Bluetooth),
     })
@@ -182,7 +190,7 @@ fn volume_button(colors: Palette) -> Rectangle {
 
     let icon = icons::volume(16.0, level, muted, colors.bar_fg, colors.bar_fg_muted);
 
-    bar_icon_button(active, colors, icon, move |button| match button {
+    bar_icon_button(PopupKind::Audio, active, colors, icon, move |button| match button {
         Button::Right | Button::Middle => Audio::toggle_mute(),
         Button::Left => Popups::toggle(PopupKind::Audio),
     })
@@ -194,7 +202,7 @@ fn theme_button(theme: &'static Theme) -> Rectangle {
     let active = Popups::is_open(PopupKind::Theme);
     let icon = icons::theme(15.5, theme.appearance, colors.bar_fg);
 
-    bar_icon_button(active, colors, icon, |button| match button {
+    bar_icon_button(PopupKind::Theme, active, colors, icon, |button| match button {
         Button::Right => {
             Theme::next();
         }
@@ -206,16 +214,21 @@ fn power_button(colors: Palette) -> Rectangle {
     let active = Popups::is_open(PopupKind::Power);
     let icon = icons::power(15.5, colors.bar_fg);
 
-    bar_icon_button(active, colors, icon, |_| {
+    bar_icon_button(PopupKind::Power, active, colors, icon, |_| {
         Popups::toggle(PopupKind::Power);
     })
 }
 
 fn workspaces(monitor: &Monitor, colors: Palette) -> Row {
     let workspaces = Workspaces::read();
+    let all = workspaces.list();
+
+    WORKSPACE_WIDTH.retain(|id| all.iter().any(|w| w.id() == *id));
+    WORKSPACE_COLOR.retain(|id| all.iter().any(|w| w.id() == *id));
+
     let mut buttons: Vec<Box<dyn Widget>> = Vec::new();
 
-    for workspace in workspaces.list() {
+    for workspace in all {
         if workspace.output() != Some(monitor.name.as_str()) {
             continue;
         }
@@ -227,7 +240,7 @@ fn workspaces(monitor: &Monitor, colors: Palette) -> Row {
 
 fn workspace_button(workspace: &Workspace, colors: Palette) -> Rectangle {
     let focused = workspace.focused();
-    let fill = if focused {
+    let target_fill = if focused {
         colors.workspace_active
     } else if workspace.urgent() {
         colors.workspace_urgent
@@ -235,8 +248,9 @@ fn workspace_button(workspace: &Workspace, colors: Palette) -> Rectangle {
         colors.workspace_inactive
     };
 
-    let pill_width = if focused { 24.0 } else { 8.0 };
     let id = workspace.id();
+    let pill_width = WORKSPACE_WIDTH.step(id, if focused { 24.0 } else { 8.0 });
+    let fill = WORKSPACE_COLOR.step(id, target_fill);
 
     Rectangle::new()
         .width(pill_width)
