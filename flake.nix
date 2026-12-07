@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
-    nixos-wsl.url = "github:nix-community/NixOS-WSL/release-26.05";
+    nixos-wsl.url = "github:nix-community/NixOS-WSL/release-26.11";
     nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager/release-26.11";
