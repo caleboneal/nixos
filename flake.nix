@@ -23,6 +23,16 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    helium = {
+      url = "github:oxcl/nix-flake-helium-browser";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    blip = {
+      url = "github:blip-net/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Wayland desktop shell (bar / wallpaper / lock), built as one Rust program.
     amane = {
       url = "github:MystiaFin/amane";
@@ -30,7 +40,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, lanzaboote, amane, ... }:
+  outputs = { self, nixpkgs, nixos-wsl, home-manager, rex, zen-browser, helium, blip, lanzaboote, amane, ... }:
   let
     # LSP toolchain for config/amane (loaded via direnv, not installed globally).
     amaneDevShell = system:
@@ -77,6 +87,8 @@
       sharedModules = [
         rex.homeManagerModules.default
         zen-browser.homeModules.beta
+        helium.homeModules.default
+        blip.homeModules.default
       ];
       extraSpecialArgs = {
         inherit amane;

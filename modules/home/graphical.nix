@@ -28,14 +28,11 @@ in
       name = "Papirus-Dark";
       package = pkgs.papirus-icon-theme;
     };
-    font = {
-      name = "JetBrainsMono Nerd Font Propo";
-      package = pkgs.nerd-fonts.jetbrains-mono;
-      size = 11;
-    };
   };
 
   programs.zen-browser.enable = true;
+  programs.helium.enable = true;
+  programs.blip.enable = true;
   programs.ghostty = {
     enable = true;
     enableBashIntegration = true;

@@ -17,6 +17,7 @@ output "ASUSTek COMPUTER INC VG259QM M4LMQS208372" {
     mode "1920x1080@239.760"
 }
 
+
 layout {
     gaps 8
     // Required so the amane wallpaper layer shows through.
@@ -57,6 +58,10 @@ spawn-at-startup "sh" "-c" "sleep 1 && amane ipc call lock"
 window-rule {
     geometry-corner-radius 12
     clip-to-geometry true
+}
+
+hotkey-overlay {
+    skip-at-startup
 }
 
 binds {
