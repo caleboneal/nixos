@@ -385,22 +385,6 @@ impl ThemeService {
             });
         }
 
-        // Fallback wallpapers for static presets so they always have a valid image.
-        let fallback_dark = list
-            .iter()
-            .find(|t| t.appearance == Appearance::Dark)
-            .or_else(|| list.first())
-            .map(|t| t.wallpaper.clone())
-            .unwrap_or_else(|| String::from("spiderverse.jpg"));
-        let fallback_light = list
-            .iter()
-            .find(|t| t.appearance == Appearance::Light)
-            .or_else(|| list.first())
-            .map(|t| t.wallpaper.clone())
-            .unwrap_or_else(|| String::from("IMG_1799.png"));
-
-        list.extend(builtin_presets(&fallback_dark, &fallback_light));
-
         self.themes = list;
         if let Some(target) = active_id {
             if let Some(idx) = self.themes.iter().position(|t| t.id == target) {
@@ -1247,7 +1231,7 @@ mod tests {
     #[test]
     fn generates_readable_palettes_for_repo_images() {
         let images_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../images");
-        for name in ["beyond.jpg", "spiderverse.jpg", "IMG_1799.png"] {
+        for name in ["beyond.jpg", "spiderverse.jpg", "IMG_1799.png", "spot.jpg"] {
             let path = images_dir.join(name);
             let extracted = ExtractedImage::from_path(&path)
                 .unwrap_or_else(|| panic!("failed to decode {}", path.display()));

@@ -45,7 +45,7 @@ in
   programs.firefox.enable = true;
 
   xdg.dataFile."wallpapers" = {
-    source = ../../images;
+    source = ../../images/wallpapers;
     recursive = true;
   };
 
