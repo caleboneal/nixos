@@ -44,7 +44,7 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     right_widgets.push(Box::new(network_button(monitor_name, colors)));
     right_widgets.push(Box::new(bluetooth_button(monitor_name, colors)));
     right_widgets.push(Box::new(volume_button(monitor_name, colors)));
-    right_widgets.push(Box::new(theme_button(monitor_name, theme)));
+    right_widgets.push(Box::new(theme_button(monitor_name, &theme)));
     right_widgets.push(Box::new(power_button(monitor_name, colors)));
 
     LayerWindow::new()
@@ -371,7 +371,7 @@ fn volume_button(monitor_name: &str, colors: Palette) -> Rectangle {
     .on_scroll(scroll_volume)
 }
 
-fn theme_button(monitor_name: &str, theme: &'static Theme) -> Rectangle {
+fn theme_button(monitor_name: &str, theme: &Theme) -> Rectangle {
     let colors = theme.colors;
     let active = Popups::is_open_on(PopupKind::Theme, monitor_name);
     let icon = icons::theme(15.5, theme.appearance, colors.bar_fg);

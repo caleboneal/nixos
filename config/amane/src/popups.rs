@@ -18,7 +18,7 @@ use crate::theme::{Palette, Theme};
 
 static TOGGLE_ANIM: LazyLock<Track<&'static str, f32>> =
     LazyLock::new(|| Track::new(anim::CONTROL));
-static THEME_ROW_ANIM: LazyLock<Track<usize, f32>> = LazyLock::new(|| Track::new(anim::CONTROL));
+static THEME_ROW_ANIM: LazyLock<Track<String, f32>> = LazyLock::new(|| Track::new(anim::CONTROL));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PopupKind {
@@ -214,7 +214,7 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     let card: Rectangle = match display_kind {
         Some(PopupKind::Media) => media_popup(colors),
         Some(PopupKind::Power) => power_popup(colors),
-        Some(PopupKind::Theme) => theme_popup(theme),
+        Some(PopupKind::Theme) => theme_popup(&theme),
         Some(PopupKind::Network) => network_popup(colors, wifi_prompt),
         Some(PopupKind::Bluetooth) => bluetooth_popup(colors),
         Some(PopupKind::Audio) => audio_popup(colors),
@@ -508,29 +508,42 @@ fn power_action(
 // Theme Switcher Popup
 // ---------------------------------------------------------------------------
 
-fn theme_popup(active: &'static Theme) -> Rectangle {
+fn theme_popup(active: &Theme) -> Rectangle {
     let colors = active.colors;
     let themes = Theme::all();
 
     let badge = Rectangle::new()
-        .width(56.0)
-        .height(22.0)
+        .width(68.0)
+        .height(24.0)
         .radius(Full)
         .fill(colors.surface_active)
+        .border(1.0, colors.border)
         .align_child(Center, Center)
+        .cursor(Pointer)
+        .on_click(|_| {
+            Theme::toggle_appearance();
+        })
         .child(
-            Text::new(active.appearance.label())
-                .size(11.0)
-                .weight(Weight::Medium)
-                .color(colors.fg_muted),
+            Row::new(children![
+                icons::theme(12.0, active.appearance, colors.fg),
+                Text::new(active.appearance.label())
+                    .size(11.0)
+                    .weight(Weight::Medium)
+                    .color(colors.fg),
+            ])
+            .gap(5.0)
+            .align(Center),
         );
 
+    THEME_ROW_ANIM.retain(|id| themes.iter().any(|t| &t.id == id));
+
     let mut rows: Vec<Box<dyn Widget>> = Vec::new();
-    for (index, item) in themes.iter().enumerate() {
-        rows.push(Box::new(theme_row(item, index, item.id == active.id, colors)));
+    for item in &themes {
+        rows.push(Box::new(theme_row(item, item.id == active.id, colors)));
     }
 
-    let list_h = (themes.len().min(6) as f32) * 58.0 + (themes.len().min(6).saturating_sub(1) as f32) * 8.0;
+    let visible = themes.len().clamp(1, 6);
+    let list_h = (visible as f32) * 58.0 + (visible.saturating_sub(1) as f32) * 8.0;
     let content = Column::new(children![
         header_row("Theme", colors, vec![Box::new(badge)]),
         divider(colors),
@@ -547,8 +560,8 @@ fn theme_popup(active: &'static Theme) -> Rectangle {
     card_shell(326.0, 78.0 + list_h, colors, content)
 }
 
-fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette) -> Rectangle {
-    let t = THEME_ROW_ANIM.step(index, if selected { 1.0 } else { 0.0 });
+fn theme_row(item: &Theme, selected: bool, colors: Palette) -> Rectangle {
+    let t = THEME_ROW_ANIM.step(item.id.clone(), if selected { 1.0 } else { 0.0 });
     let fill = Color::blend(colors.surface, colors.surface_active, t);
     let border = anim::scale_alpha(colors.accent, t);
 
@@ -568,14 +581,20 @@ fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette
     .gap(4.0)
     .align(Center);
 
+    let subtitle = if item.generated {
+        format!("{} · Auto", item.appearance.label())
+    } else {
+        String::from(item.appearance.label())
+    };
+
     let info = Column::new(children![
-        Text::new(item.name)
+        Text::new(&item.name)
             .size(13.5)
             .weight(Weight::Medium)
             .color(colors.fg)
             .elide(),
         Row::new(children![
-            Text::new(item.appearance.label())
+            Text::new(subtitle)
                 .size(11.0)
                 .color(colors.fg_muted),
             swatches,
@@ -599,6 +618,7 @@ fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette
         Rectangle::new().width(22.0).height(22.0)
     };
 
+    let id = item.id.clone();
     Rectangle::new()
         .width(Parent)
         .height(58.0)
@@ -613,7 +633,9 @@ fn theme_row(item: &'static Theme, index: usize, selected: bool, colors: Palette
         })
         .align_child(Start, Center)
         .cursor(Pointer)
-        .on_click(move |_| Theme::select(index))
+        .on_click(move |_| {
+            let _ = Theme::select_by_id(&id);
+        })
         .child(
             Row::new(children![thumb, info, trailing])
                 .width(Parent)

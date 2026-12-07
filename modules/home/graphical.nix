@@ -44,8 +44,10 @@ in
 
   programs.firefox.enable = true;
 
-  xdg.dataFile."wallpapers/IMG_1799.png".source = ../../images/IMG_1799.png;
-  xdg.dataFile."wallpapers/spiderverse.jpg".source = ../../images/spiderverse.jpg;
+  xdg.dataFile."wallpapers" = {
+    source = ../../images;
+    recursive = true;
+  };
 
   xdg.dataFile."icons/Papirus".source =
     "${pkgs.papirus-icon-theme}/share/icons/Papirus";

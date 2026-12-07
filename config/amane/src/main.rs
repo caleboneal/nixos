@@ -25,6 +25,7 @@ fn main() {
         .ipc("toggle-theme", popups::toggle_theme_ipc)
         .ipc("theme", theme::ipc_theme)
         .ipc("next-theme", theme::ipc_next_theme)
+        .ipc("toggle-appearance", theme::ipc_toggle_appearance)
         .window_per_monitor(wallpaper::view)
         .window_per_monitor(bar::view)
         .window(notifications::view)
