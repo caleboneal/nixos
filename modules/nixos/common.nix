@@ -9,8 +9,8 @@
   # Automatic garbage collection so the store doesn't grow forever
   nix.gc = {
     automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 30d";
+    dates = "daily";
+    options = "--delete-older-than 7d";
   };
 
   time.timeZone = "America/New_York";

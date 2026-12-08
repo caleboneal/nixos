@@ -1,0 +1,76 @@
+include "bindings.kdl"
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+        numlock
+    }
+    touchpad {
+        dwt
+        tap
+        natural-scroll
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+output "ASUSTek COMPUTER INC VG259QM M4LMQS208372" {
+    mode "1920x1080@239.760"
+}
+
+
+layout {
+    gaps 8
+    // Required so the amane wallpaper layer shows through.
+    background-color "transparent"
+    center-focused-column "never"
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+    default-column-width { proportion 0.5; }
+    focus-ring {
+        width 2
+        // Ayu Dark
+        active-color "#39bae6"
+        inactive-color "#1b1f29"
+    }
+}
+
+// Keep the amane wallpaper visible in the overview zoom-out.
+layer-rule {
+    match namespace="^amane$"
+    place-within-backdrop true
+}
+
+clipboard {
+    disable-primary
+}
+
+prefer-no-csd
+screenshot-path "~/Pictures/Screenshots/Screenshot-%Y-%m-%d-%H-%M-%S.png"
+
+// Nix-built shell from this flake (reproducible). Use `amane-dev` while hacking.
+spawn-at-startup "amane-shell"
+// Replace the old greeter: session starts unlocked, then amane locks immediately.
+spawn-at-startup "sh" "-c" "sleep 1 && amane ipc call lock"
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+window-rule {
+    match app-id=r#"^zen-beta$"# title=r#"(?i)Little Zen$"#
+    open-floating true
+
+    // Recommended: sets a usable initial size to prevent Wayland clipping
+    default-column-width { fixed 960; }
+    default-window-height { fixed 780; }
+}

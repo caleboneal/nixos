@@ -66,5 +66,8 @@ in
   services.network-manager-applet.enable = true;
   xsession.preferStatusNotifierItems = true;
 
-  xdg.configFile."niri/config.kdl".source = ../../config/niri.kdl;
+  xdg.configFile."niri" = {
+    source = ../../config/niri;
+    recursive = true;
+  };
 }
